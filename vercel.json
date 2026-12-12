@@ -1,5 +1,6 @@
 {
   "crons": [
-    { "path": "/api/sticker-digest", "schedule": "0 11 * * *" }
+    { "path": "/api/sticker-digest", "schedule": "0 11 * * *" },
+    { "path": "/api/cleanup-tech-photos", "schedule": "0 7 * * *" }
   ]
 }

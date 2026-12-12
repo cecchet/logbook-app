@@ -1360,6 +1360,8 @@
       !myRole ? desc("Only the event's staff fill its sheets.") : over ? desc("This event is over: the sheet is read-only.") : finished ? desc("This sheet is signed: it's read-only.")
         : !open ? h("p", { class: c.todo === 0 && c.total ? "library-notice" : "element-desc" }, [(c.todo === 0 && c.total ? "Every line has a result. " : "") +
           "Scrutineering opens " + fmtDate(ev.scrutineering_starts_on) + ": " + (c.todo === 0 && c.total ? "save the sheet now, and finish it as Passed or Failed from then." : "fill the sheet in and save it now -- Passed / Failed can be recorded from then.")]) : null,
+      // (Event sheet photos go some days after the event -- supabase/migrations/20261212000000_tech_photo_cleanup.sql.)
+      t.photosPurgedAt ? desc("Its photos were removed " + fmtDate(t.photosPurgedAt) + ", some time after the event: the results, notes and signatures stay.") : null,
       eventSheets(ui.event).length > 1 ? h("div", { class: "field-row" }, [field("Tech sheet", editable
         ? select(eventSheets(ui.event).map((x) => [x.id, x.title + sheetClasses(x)]), t.templateId || "", (v) => { if (v && v !== t.templateId) openTechSheet(t.x, v); })
         : input({ value: t.template.title, disabled: true }, () => {}))]) : null,
