@@ -3164,6 +3164,8 @@
     if (!ui.dir) ui.dir = { kind: "fabricators", body: "", discipline: "", logbooks: false, search: "", fabs: null, scrs: null };
     return ui.dir;
   }
+  // After a listing changes: load the directory again, on the same tab.
+  function reloadDirectory() { if (!ui.dir) return; ui.dir.fabs = null; ui.dir.scrs = null; }
   async function loadDirectory() {
     const d = dirState();
     try {
@@ -3311,8 +3313,17 @@
     const saveProfile = async () => {
       try {
         ui.fabProfile = await rpc("save_fabricator_profile", { p: Object.assign({}, fabForm, { buildsFor: Object.values(fabForm.buildsFor).filter(Boolean) }) });
-        ui.show.fabEdit = false; ui.dir = null;
+        ui.show.fabEdit = false; reloadDirectory();
         say("pass", ui.fabProfile.listed ? "Your listing is saved: you're in the fabricator directory." : "Your listing is saved (not shown in the directory).");
+      } catch (e) { fail(e); }
+    };
+    // Out of the public directory (or back in), keeping the listing's details and certifications.
+    const setListed = async (on) => {
+      if (!on && !confirm("Remove your listing from the public directory? Competitors won't find you there or be able to send you designs; your details and certifications are kept, and you can show it again later.")) return;
+      try {
+        ui.fabProfile = await rpc("save_fabricator_profile", { p: Object.assign({}, prof, { listed: on }) });
+        reloadDirectory();
+        say("pass", on ? "Your listing is back in the fabricator directory." : "Your listing is no longer in the fabricator directory.");
       } catch (e) { fail(e); }
     };
     const taken = new Set(live.map((f) => f.body + "|" + (f.discipline || "")));
@@ -3348,7 +3359,8 @@
           desc([prof.business, place(prof), prof.listed === false ? "not shown in the directory" : "in the directory"].filter(Boolean).join(" · ")),
           (prof.buildsFor || []).length ? desc("Builds for " + buildsForText(prof.buildsFor)) : desc("Pick the sanctioning bodies you build for (Edit my listing)."),
           (prof.certifications || []).length ? desc("Certified by " + certText(prof.certifications)) : null,
-          actions(btn("Edit my listing", editProfile, "small secondary")),
+          actions(btn("Edit my listing", editProfile, "small secondary"),
+            prof.listed === false ? btn("Show it in the directory again", () => setListed(true), "small secondary") : btn("Remove my listing", () => setListed(false), "small secondary")),
         ] : [
           desc("Build roll cages? List yourself: your business, where you are, and the sanctioning bodies you build for (any PassTech offers). You're in the directory right away, and competitors can send you their designs for review from the Rollcage assessment tool."),
           actions(btn("Create my listing", editProfile, "small")),
@@ -3377,6 +3389,7 @@
   // ---- A scrutineer's own directory listing ----
   async function loadStaffProfile() {
     try { ui.staffProfile = (await rpc("my_staff_profile")) || { city: "", region: "", country: "", listed: false }; } catch (e) { ui.staffProfile = { city: "", region: "", country: "", listed: false }; fail(e); }
+    ui.staffListed = !!ui.staffProfile.listed;
     render();
   }
   function renderStaffProfile() {
@@ -3384,7 +3397,12 @@
     const p = ui.staffProfile;
     if (!p) return null;
     const save = async () => {
-      try { await rpc("save_staff_profile", { p }); say("pass", p.listed ? "You're listed in the scrutineer directory." : "Your location is saved; you're not listed."); ui.dir = null; render(); }
+      try { await rpc("save_staff_profile", { p }); ui.staffListed = !!p.listed; say("pass", p.listed ? "You're listed in the scrutineer directory." : "Your location is saved; you're not listed."); reloadDirectory(); render(); }
+      catch (e) { fail(e); }
+    };
+    const unlist = async () => {
+      if (!confirm("Remove yourself from the public scrutineer directory? Competitors won't find you there any more; you can list yourself again later.")) return;
+      try { await rpc("save_staff_profile", { p: Object.assign({}, p, { listed: false }) }); p.listed = false; ui.staffListed = false; say("pass", "You're no longer in the scrutineer directory."); reloadDirectory(); render(); }
       catch (e) { fail(e); }
     };
     return h("div", { class: "account-card" }, [
@@ -3396,11 +3414,12 @@
         field("Country", input({ value: p.country || "", placeholder: "e.g. USA" }, (v) => { p.country = v; })),
       ]),
       h("div", { class: "account-checks" }, [h("label", {}, [h("input", { type: "checkbox", checked: !!p.listed, onchange: (e) => { p.listed = e.target.checked; } }), " List me in the public scrutineer directory"])]),
-      actions(btn("Save my scrutineer listing", save)),
+      actions(btn("Save my scrutineer listing", save), ui.staffListed ? btn("Remove me from the directory", unlist, "secondary") : null),
     ]);
   }
   function renderDirectoryMode() {
-    return renderDirectory().concat([isStaff() ? renderStaffProfile() : null], renderFabricatorSection());
+    // Each tab has its own listing form: a scrutineer's under Scrutineers, a fabricator's under Fabricators.
+    return renderDirectory().concat(dirState().kind === "scrutineers" ? [isStaff() ? renderStaffProfile() : null] : renderFabricatorSection());
   }
   // ---- A body's fabricators: applications to approve, and the approved ones ----
   async function loadBodyFabricators(b) {
