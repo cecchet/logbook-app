@@ -15,6 +15,8 @@
   const bodies = [
     { id: "drc", name: "Demo Rally Club", logbook_number_note: "scrutineer code + last 6 of the VIN", disabled_at: null, deleted_at: null },
     { id: "gmr", name: "Green Mountain Rally Series", logbook_number_note: null, disabled_at: null, deleted_at: null },
+    // Frog Racing's own body: logbooks for racers whose body doesn't take part yet.
+    { id: "passtech", name: "PassTech", logbook_number_note: null, logbook_min_level: "documented", disabled_at: null, deleted_at: null },
   ];
   const disciplines = [
     // Annual stickers: every kind of gear in Rally, helmets only in Autocross.
@@ -33,7 +35,8 @@
     acc("a5", "Taylor Kim", "taylor.kim@example.com", "scrutineer", "rally", "DRC-031", iso(156), "31", null, { disabled_at: at(-40) }),
   ];
   const roles = { email: ME, admin: false, expired: [],
-    accreditations: [{ id: "a1", body: "drc", bodyName: "Demo Rally Club", role: "technical_director", discipline: null, permissions: ALL, licenseExpires: iso(156) }] };
+    accreditations: [{ id: "a1", body: "drc", bodyName: "Demo Rally Club", role: "technical_director", discipline: null, permissions: ALL, licenseExpires: iso(156) },
+      { id: "a7", body: "passtech", bodyName: "PassTech", role: "scrutineer", discipline: null, permissions: ["issue_logbooks", "add_logbook_entries"], licenseExpires: iso(156) }] };
 
   // ---- Tech sheet templates (the built-in NASA Rally Sport and SCCNH sheets, renamed for the demo club) ----
   const sync = (url) => { const x = new XMLHttpRequest(); x.open("GET", url, false); x.send(); return JSON.parse(x.responseText); };
@@ -225,6 +228,9 @@
   // from the FIA Article 253 design template, with one tech inspection since. ----
   const LB = "lb-demo-1", LB_NUMBER = "FL-7KQ2-M9XD", LB_OWNER = "jordan.lee@example.com";
   const LB_CAR = { make: "Subaru", model: "Impreza WRX", year: "2006" };
+  // Its endorsements and in-person verifications (endorse_logbook, add_verification).
+  const lbEnds = [{ body: "drc", bodyName: "Demo Rally Club", number: "01-512345", level: "verified", by: ME, byName: "Alex Morgan", at: at(-200), status: "active" }];
+  const lbVerifications = [];
   const lbFull = () => {
     const t = (window.ROLLCAGE_TEMPLATES || []).find((x) => x.templateId === "rally-cage-double-v") || { answers: {}, pathId: "new_construction" };
     const v = (value) => ({ value, note: "", photos: [], extra: {} });
@@ -239,6 +245,7 @@
       logbook: { id: LB, digital_number: LB_NUMBER, status: "active", issuing_body: "drc", owner_email: LB_OWNER, issued_at: at(-200), car_name: vehicle.name,
         year: LB_CAR.year, make: LB_CAR.make, model: LB_CAR.model, public_enabled: true, public_token: "demo-token" },
       bodyNumbers: { drc: "01-512345" },
+      endorsements: lbEnds,
       records: [
         rec(1, "issue", { vehicle, owner: { name: "Jordan Lee", email: LB_OWNER }, cage: { pathId: t.pathId || "new_construction", org: "nasa", answers },
           pictures: ["cage-1", "cage-4", "cage-7"].map((sha256, i) => ({ sha256, category: i ? "main_rollbar" : "overview", elements: [] })), vehiclePhotos: { front: { sha256: "car" } } },
@@ -246,16 +253,17 @@
         rec(2, "inspection", { result: "pass", driver: "Jordan Lee", notes: "OK to run" },
           { createdAt: at(-160, 9), authorEmail: "jamie.chen@example.com", authorName: "Jamie Chen", license: "DRC-014", authorBody: "drc",
             eventId: "ev-old", eventName: "Mud Season Rally", eventStartsOn: iso(-160) }),
-      ],
+      ].concat(lbVerifications.map((r, i) => rec(3 + i, r.kind, r.body, { createdAt: r.createdAt, authorEmail: ME, authorName: "Alex Morgan", license: "DRC-001", authorBody: "drc" }))),
     };
   };
   const lbSummary = () => Object.assign({ id: LB, digitalNumber: LB_NUMBER, carName: "2006 Subaru Impreza WRX", vin: "JF1GD70696L512345", hasVin: true, body: "drc",
     bodyNumbers: { drc: "01-512345" }, ownerName: "Jordan Lee", ownerEmail: LB_OWNER, issuedAt: at(-200), status: "active",
-    issuedBy: { name: "Alex Morgan", email: ME }, photo: "car", publicToken: "demo-token", publicEnabled: true }, LB_CAR);
+    issuedBy: { name: "Alex Morgan", email: ME }, photo: "car", publicToken: "demo-token", publicEnabled: true, endorsements: lbEnds }, LB_CAR);
   // The technical director's own car, in My garage.
   const garage = [{ id: "lb-demo-2", digitalNumber: "FL-3HW8-T2NC", vin: "*******G098765", body: "drc", status: "active", publicToken: "demo-token-2", publicEnabled: true,
     privacy: { owner: false, vin: "hidden", builder: true, tubing: true, model_3d: true, vehicle_photos: true, cage_photos: "all", cage_photo_list: [] }, bodyNumbers: { drc: "14-098765" },
-    vehicle: { name: "2003 Mitsubishi Lancer Evolution", make: "Mitsubishi", model: "Lancer Evolution", year: "2003" } }];
+    vehicle: { name: "2003 Mitsubishi Lancer Evolution", make: "Mitsubishi", model: "Lancer Evolution", year: "2003" },
+    endorsements: [{ body: "passtech", number: null, level: "documented", status: "active" }, { body: "drc", number: "14-098765", level: "verified", status: "active" }] }];
   const lbSticker = () => ({ code: "L7KQ2M9X", kind: "logbook", logbook: LB, body: "drc", issuedBy: "Alex Morgan", issuedAt: at(0, 10), voidedAt: null,
     snapshot: { digitalNumber: LB_NUMBER } });
 
@@ -377,11 +385,11 @@
     public_logbook: () => {
       const full = lbFull();
       return { digitalNumber: LB_NUMBER, vin: null, body: "drc", bodyName: "Demo Rally Club", status: "active", issuedAt: at(-200),
-        shows: { model3d: true, tubing: true }, bodyNumbers: full.bodyNumbers,
+        shows: { model3d: true, tubing: true }, bodyNumbers: full.bodyNumbers, endorsements: lbEnds,
         records: full.records.map((r) => ({ seq: r.seq, kind: r.kind, createdAt: r.createdAt, author: r.authorName, license: r.license, authorBody: r.authorBody,
           body: Object.assign({}, r.body, { owner: undefined }) })) };
     },
-    logbook_heads: (a) => ((a.p_ids || []).includes(LB) ? [{ id: LB, digitalNumber: LB_NUMBER, status: "active", lastSeq: 2 }] : []),
+    logbook_heads: (a) => ((a.p_ids || []).includes(LB) ? [{ id: LB, digitalNumber: LB_NUMBER, status: "active", lastSeq: 2 + lbVerifications.length }] : []),
     logbook_full: (a) => { if (a.p_id !== LB && a.p_id !== "lb-demo-2") throw new Error("no such logbook"); return lbFull(); },
     my_events: () => events,
     event_bundle: (a) => bundle(a.p_event),
@@ -425,6 +433,14 @@
       return text.split(/\s+/).filter(Boolean).every((w) => hay.includes(w)) ? [lbSummary()] : [];
     },
     lock_tech_sheet: () => null,
+    endorse_logbook: (a) => {
+      if (lbEnds.some((e) => e.body === a.p_body && e.status === "active")) throw new Error("already endorsed");
+      lbEnds.push({ body: a.p_body, bodyName: (bodies.find((b) => b.id === a.p_body) || {}).name, number: a.p_number, level: a.p_level, by: ME, byName: "Alex Morgan", at: new Date().toISOString(), status: "active" });
+      lbVerifications.push({ kind: "endorsement", body: { body: a.p_body, number: a.p_number, level: a.p_level, note: a.p_note }, createdAt: new Date().toISOString() });
+      return lbEnds;
+    },
+    add_verification: (a) => { lbVerifications.push({ kind: "verification", body: { items: a.p_items, note: a.p_note }, createdAt: new Date().toISOString() }); return { id: "v" + lbVerifications.length }; },
+    set_body_logbook_level: (a) => { bodies.find((b) => b.id === a.p_body).logbook_min_level = a.p_level; return null; },
   };
   const TABLES = { bodies: () => bodies, body_disciplines: () => disciplines, accreditations: () => accreditations, tech_sheet_templates: templates, records: () => [] };
   // window.demoOffline = true: every call fails like a lost connection (testing working offline).

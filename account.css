@@ -65,6 +65,7 @@ a.account-crumb:hover { text-decoration: underline; }
 .account-crumb-sep { color: var(--muted, #888); }
 /* The logbook open below: its name, and saving / viewing it. */
 .account-open-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); margin: 8px 0; }
+.account-open-bar .account-row-actions { white-space: normal; display: flex; flex-wrap: wrap; gap: 4px 0; }
 .account-open-name { min-width: 0; }
 /* What a logbook still needs before it's issued. */
 .account-checklist { list-style: none; margin: 4px 0; padding: 0; font-size: 0.9rem; }
@@ -368,3 +369,10 @@ a.account-crumb:hover { text-decoration: underline; }
 .account-builds-for { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin: 6px 0; }
 .account-builds-for label.account-checks { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 6px; margin: 3px 0; font-size: 0.88rem; }
 .account-builds-for label.account-checks input { flex: none; margin-top: 3px; }
+
+/* Logbook endorsements: Verify in person (account.js renderVerify) */
+.account-card-subtitle { font-weight: 600; margin: 12px 0 4px; }
+.account-checks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.account-verify-part { margin: 8px 0; }
+.account-verify-part .checkbox-label { display: block; margin: 2px 0 2px 4px; }
+.account-verify-part-title { font-size: 0.9rem; color: var(--muted); margin-bottom: 2px; display: flex; align-items: center; gap: 8px; }

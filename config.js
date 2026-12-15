@@ -30,7 +30,7 @@ window.APP_CONFIG = {
 };
 
 // Two sites from this one app, by address: logbook.frogracing.us (logbooks:
-// create, the library) and scrutineering.frogracing.us (scrutineering, event
+// create, the library) and scrutineering.frogracing.us, now passtechpro.frogracing.us (scrutineering, event
 // admin); both manage the sanctioning bodies and their scrutineers. Locally,
 // ?site=scrutineering (or ?site=logbook) picks one, for this browser tab.
 window.APP_SITE = (function () {
@@ -39,7 +39,7 @@ window.APP_SITE = (function () {
     if (site) sessionStorage.setItem("app-site", site);
     else site = sessionStorage.getItem("app-site");
   } catch (e) { /* no storage: the address decides */ }
-  if (site !== "logbook" && site !== "scrutineering") site = /^scrutineering\./.test(location.hostname) ? "scrutineering" : "logbook";
+  if (site !== "logbook" && site !== "scrutineering") site = /^(scrutineering|passtechpro)\./.test(location.hostname) ? "scrutineering" : "logbook";
   return site;
 })();
 if (window.APP_SITE === "scrutineering") {

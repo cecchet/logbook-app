@@ -110,6 +110,27 @@
   };
   const bodyCode = (id) => (id || "").toUpperCase();
   const bodyName = (id) => (ui.bodies.find((b) => b.id === id) || {}).name || (id || "").toUpperCase();
+  // Logbook endorsements (supabase/migrations/20261214000000_endorsements.sql): a car has one
+  // logbook, endorsed by each body that accepts it, on one of three levels of evidence.
+  const LEVELS = [["paper", "Paper copy"], ["documented", "Documented"], ["verified", "Verified"]];
+  const LEVEL_NAME = { paper: "Paper copy", documented: "Documented", verified: "Verified" };
+  const LEVEL_HELP = {
+    paper: "copies of the paper logbook's pages and a few cage photos: tube sizes and distances as the paper says, unchecked",
+    documented: "a photo of every element, checked against the cage's design: the car not seen in person",
+    verified: "the car inspected in person",
+  };
+  const levelRank = (l) => ({ paper: 1, documented: 2, verified: 3 })[l] || 0;
+  // The least evidence a body endorses a logbook on (its technical director sets it).
+  const minLevel = (body) => (ui.bodies.find((b) => b.id === body) || {}).logbook_min_level || "paper";
+  const levelsFor = (body) => LEVELS.filter(([k]) => levelRank(k) >= levelRank(minLevel(body)));
+  // What a scrutineer can check in person, element by element (add_verification).
+  const CHECKS = [["diameter", "Tube diameter"], ["wall", "Wall thickness"], ["distances", "Distances"], ["welds", "Welds"], ["mounts", "Mounting plates"], ["padding", "Padding"]];
+  const CHECK_NAME = Object.fromEntries(CHECKS);
+  const activeEndorsements = (list) => (list || []).filter((e) => e.status !== "withdrawn");
+  const endorsementText = (list) => {
+    const a = activeEndorsements(list);
+    return a.length ? "Endorsed by " + a.map((e) => bodyName(e.body) + (e.number ? " " + e.number : "") + " (" + (LEVEL_NAME[e.level] || e.level).toLowerCase() + ")").join(", ") : "Not endorsed";
+  };
 
   // ---- Server calls ----------------------------------------------------
   async function rpc(fn, args) {
@@ -449,7 +470,9 @@
     local.vehicle.server = { id: lb.id, digitalNumber: lb.digital_number, lastSeq: lastSeq(full), fingerprint: fingerprint(syncKey(local)), syncedAt: new Date().toISOString(), status: lb.status, issuingBody: lb.issuing_body,
       // For its card in the library (the same as a search result's).
       issuedAt: lb.issued_at, issuedBy: (issueRec && issueRec.authorName) || lb.issued_by, hasVin: lb.has_vin !== false, ownerEmail: lb.owner_email,
-      publicToken: lb.public_token || null, publicEnabled: !!lb.public_enabled };
+      publicToken: lb.public_token || null, publicEnabled: !!lb.public_enabled,
+      endorsements: full.endorsements || [],
+      verifications: full.records.filter((r) => r.kind === "verification").map((r) => ({ at: r.createdAt, by: r.authorName || r.authorEmail, items: (r.body && r.body.items) || [], note: (r.body && r.body.note) || "" })) };
     return local;
   }
   const localFor = (id) => app.listLocal().find((s) => s.vehicle && s.vehicle.server && s.vehicle.server.id === id);
@@ -625,7 +648,7 @@
     if (!ui.garage.length) return [desc("No cars in your garage yet. A logbook appears here once a scrutineer issues it with your email as the owner.")];
     return [desc("The cars whose logbook lists your email as the owner. Save one to this device to open the whole logbook, or export it to a file (to import into PassTech, for instance); choose what its public link and QR sticker show under Privacy and public link.")].concat(ui.garage.map((car) => h("div", { class: "account-card" }, [
       h("div", { class: "account-card-title" }, [vehicleLine(car.vehicle) || "Car", " · ", car.digitalNumber]),
-      desc([car.vin ? "VIN " + car.vin : "No VIN", bodyName(car.body) + (car.bodyNumbers[car.body] ? " logbook " + car.bodyNumbers[car.body] : ""), car.status].join(" · ")),
+      desc([car.vin ? "VIN " + car.vin : "No VIN", car.endorsements ? endorsementText(car.endorsements) : bodyName(car.body) + (car.bodyNumbers[car.body] ? " logbook " + car.bodyNumbers[car.body] : ""), car.status].join(" · ")),
       actions(
         app ? saveButton(car.id, localFor(car.id) ? "Refresh on this device" : "Save to this device", "small", car.digitalNumber) : null,
         app && localFor(car.id) ? btn("Open", () => app.openLocal(localFor(car.id).sessionId), "small secondary") : null,
@@ -717,22 +740,38 @@
   const answer = (ans, id) => (ans[id] && typeof ans[id].value === "string" ? ans[id].value.trim() : "");
   // The open logbook's readiness to be issued, with the scrutineer's own
   // check: they must be accredited by its sanctioning body.
+  // (Its sanctioning body is the rules the cage was checked against; the
+  // logbook is endorsed for the body picked on the panel -- PassTech, or one
+  // the scrutineer issues logbooks for.)
   function readiness() {
-    const rc = app.currentRollcage();
-    const items = app.issueReadiness();
-    const accs = ui.roles.accreditations;
+    return app.issueReadiness().map((i) => (/^Sanctioning body/.test(i.label) ? Object.assign({}, i, { label: i.label.replace(/^Sanctioning body/, "Rules the cage was checked against (sanctioning body)") }) : i));
+  }
+  // The bodies the caller endorses logbooks for.
+  const endorsingBodies = () => [...new Set((ui.roles ? ui.roles.accreditations : []).map((a) => a.body))].filter((b) => can(b, "issue_logbooks"));
+  // Of those, the ones that haven't endorsed this logbook yet.
+  const endorsable = (ends) => endorsingBodies().filter((b) => !activeEndorsements(ends).some((e) => e.body === b));
+  const issueForm = { body: "", level: "" };
+  // The body it's issued for: the one picked, else the cage's own body when the caller may, else their first.
+  function issueBody(rc) {
+    const bodies = endorsingBodies();
+    if (bodies.includes(issueForm.body)) return issueForm.body;
     const org = rc.vehicle && rc.vehicle.org;
-    if (items[0].done && !accs.some((a) => a.body === org)) {
-      items[0] = { label: "Sanctioning body: one you're accredited by (" + accs.map((a) => a.bodyName).join(", ") + ")", done: false, where: "field:vehicle_org" };
-    }
-    return items;
+    return bodies.includes(org) ? org : bodies[0] || "";
+  }
+  // The evidence: the one picked, else a paper logbook brought in is a paper copy, a design sent
+  // with a logbook request is documented, and the rest verified -- never below what the body takes.
+  function issueLevel(rc, body) {
+    const def = app.isExistingLogbook() ? "paper" : rc.vehicle && rc.vehicle.logbookRequest ? "documented" : "verified";
+    const l = issueForm.level || def;
+    return levelRank(l) >= levelRank(minLevel(body)) ? l : minLevel(body);
   }
   // ARA's logbook number: the scrutineer's 2-digit code, a dash, the last 6 of the VIN.
   function suggestedNumber(rc) {
     const ans = rc.answers || {};
-    const acc = ui.roles.accreditations.find((a) => a.body === (rc.vehicle && rc.vehicle.org));
+    const body = issueBody(rc);
+    const acc = ui.roles.accreditations.find((a) => a.body === body);
     const vin = answer(ans, "vehicle_vin").toUpperCase();
-    return rc.vehicle && rc.vehicle.org === "ara" && acc && acc.code && vin.length >= 6 && !answer(ans, "vehicle_logbook_number") ? acc.code + "-" + vin.slice(-6) : null;
+    return body === "ara" && acc && acc.code && vin.length >= 6 && !answer(ans, "vehicle_logbook_number") ? acc.code + "-" + vin.slice(-6) : null;
   }
   // Emails the owner about their logbook (the app's /api/notify, through
   // Resend): the database checks the caller may, and sends each one once.
@@ -760,6 +799,8 @@
     const rc = app.currentRollcage();
     const ans = rc.answers || {};
     if (!readiness().every((i) => i.done)) return say("fail", "The logbook isn't complete yet -- see what's missing above.");
+    const body = issueBody(rc), level = issueLevel(rc, body);
+    if (!body) return say("fail", "You aren't allowed to issue logbooks for any body -- ask your technical director.");
     const vehicle = { name: rc.vehicle && rc.vehicle.name, make: answer(ans, "vehicle_manufacturer"), model: answer(ans, "vehicle_model"), year: answer(ans, "vehicle_year") };
     const ownerEmail = answer(ans, "vehicle_owner_email"), ownerName = answer(ans, "vehicle_owner_name");
     const vin = answer(ans, "vehicle_vin").toUpperCase().replace(/\s/g, "");
@@ -774,13 +815,14 @@
       notes: e.notes || "", damage: e.damage && e.damage.present ? { present: true, files: e.damage.files || [] } : null,
     })) : [];
     if (!allowDuplicate && !confirm((existingBook ? "Add the existing logbook of " : "Issue a logbook for ") + (carLine(vehicle) || "this car") + (vin ? " (" + vin + ")" : "") + " to " + ownerEmail + "?\n\n" +
+      "Endorsed by " + bodyName(body) + ", " + LEVEL_NAME[level].toLowerCase() + ": " + LEVEL_HELP[level] + ".\n\n" +
       (photoCount ? "Its " + photoCount + " photo" + (photoCount === 1 ? "" : "s") + " will be uploaded with it" + (pastEvents.length ? ", with its " + pastEvents.length + " past event" + (pastEvents.length === 1 ? "" : "s") : "") + ". " : "") +
       "The logbook is recorded as it is now, and the record can't be edited afterwards -- only added to.")) return;
     try {
       // Photos first: the issue record lists them by their hash.
       const photos = await uploadPhotos(rc);
       ui.issued = await rpc("issue_logbook", { p: {
-        vin, body: rc.vehicle.org, ownerEmail, ownerName, bodyNumber: answer(ans, "vehicle_logbook_number"), vehicle, allowDuplicate: !!allowDuplicate,
+        vin, body, level, ownerEmail, ownerName, bodyNumber: answer(ans, "vehicle_logbook_number"), vehicle, allowDuplicate: !!allowDuplicate,
         record: {
           vehicle,
           owner: { name: ownerName, email: ownerEmail, phone: answer(ans, "vehicle_owner_phone"), address: answer(ans, "vehicle_owner_address") },
@@ -793,9 +835,11 @@
       // The logbook on this device becomes the online logbook's local copy,
       // its photos marked as online (their hashes).
       const linked = withShas(rc, photos.shaById);
-      app.linkCurrent({ id: ui.issued.id, digitalNumber: ui.issued.digitalNumber, lastSeq: 1, fingerprint: fingerprint(syncKey(linked)), syncedAt: new Date().toISOString(), status: "active", issuingBody: rc.vehicle.org,
-        issuedAt: new Date().toISOString(), issuedBy: ((ui.roles.accreditations.find((a) => a.body === rc.vehicle.org) || {}).name) || me(), ownerEmail }, photos.shaById);
-      let done = (existingBook ? "Existing logbook added as " : "Logbook ") + ui.issued.digitalNumber + (existingBook ? "" : " issued") + (photos.pictures.length || photos.paperPages.length ? " with its photos" : "") + (pastEvents.length ? " and past events" : "") + ". ";
+      app.linkCurrent({ id: ui.issued.id, digitalNumber: ui.issued.digitalNumber, lastSeq: 1, fingerprint: fingerprint(syncKey(linked)), syncedAt: new Date().toISOString(), status: "active", issuingBody: body,
+        issuedAt: new Date().toISOString(), issuedBy: ((ui.roles.accreditations.find((a) => a.body === body) || {}).name) || me(), ownerEmail,
+        endorsements: [{ body, number: answer(ans, "vehicle_logbook_number") || null, level, status: "active" }], verifications: [] }, photos.shaById);
+      issueForm.body = ""; issueForm.level = "";
+      let done = (existingBook ? "Existing logbook added as " : "Logbook ") + ui.issued.digitalNumber + (existingBook ? "" : " issued") + ", endorsed by " + bodyName(body) + " (" + LEVEL_NAME[level].toLowerCase() + ")" + (photos.pictures.length || photos.paperPages.length ? " with its photos" : "") + (pastEvents.length ? " and past events" : "") + ". ";
       // From a design's logbook request: that request is now complete.
       const req = rc.vehicle && rc.vehicle.logbookRequest;
       if (req) {
@@ -817,17 +861,24 @@
   function renderIssue() {
     const rc = app.currentRollcage();
     if (rc.vehicle && rc.vehicle.server) {
-      return [desc("Issued as ", h("strong", {}, [rc.vehicle.server.digitalNumber]), ". Cage changes made to it are uploaded from the Logbook library (Upload changes)."),
+      return [desc("Issued as ", h("strong", {}, [rc.vehicle.server.digitalNumber]), ". " + endorsementText(rc.vehicle.server.endorsements) + ". Cage changes made to it are uploaded from the Logbook library (Upload changes)."),
         actions(btn("View the event log", () => app.showPart("events"), "small secondary"))];
     }
     const items = readiness();
     const ready = items.every((i) => i.done);
     const suggestion = suggestedNumber(rc);
-    const body = rc.vehicle && rc.vehicle.org;
-    if (body && body !== "none" && ui.roles.accreditations.some((a) => a.body === body) && !can(body, "issue_logbooks")) {
-      return [desc("You aren't allowed to issue " + bodyName(body) + " logbooks -- a scrutineer who is issues it (Export to a file to hand it over), or ask your technical director.")];
+    const bodies = endorsingBodies();
+    if (!bodies.length) {
+      return [desc("You aren't allowed to issue logbooks for any body -- a scrutineer who is issues it (Export to a file to hand it over), or ask your technical director.")];
     }
+    const body = issueBody(rc), level = issueLevel(rc, body);
     return [
+      h("div", { class: "field-row" }, [
+        field("Endorsed by", select(bodies.map((b) => [b, bodyName(b)]), body, (v) => { issueForm.body = v; render(); })),
+        field("Evidence", select(levelsFor(body).map(([k, n]) => [k, n]), level, (v) => { issueForm.level = v; render(); })),
+      ]),
+      desc(LEVEL_NAME[level] + ": " + LEVEL_HELP[level] + "." + (minLevel(body) !== "paper" ? " " + bodyName(body) + " endorses on " + LEVEL_NAME[minLevel(body)].toLowerCase() + " evidence or better." : "")
+        + " Other bodies can endorse the same logbook later."),
       h("ul", { class: "account-checklist" }, items.map((i) => h("li", { class: i.done ? "done" : "todo" }, [
         h("span", { class: "account-check-mark" }, [i.done ? "✓" : "✗"]), " " + i.label + (i.missing ? " -- " + i.missing + " item" + (i.missing === 1 ? "" : "s") + " to answer" : ""),
         !i.done && i.where ? [" ", btn("Go", () => app.jumpTo(i.where), "small secondary")] : null,
@@ -838,6 +889,127 @@
         ready ? null : h("span", { class: "element-desc" }, ["Issue logbook is available once everything above is complete."]),
       ),
     ];
+  }
+
+  // ---- Endorsing an existing logbook, and verifying it in person ------------
+  // Endorse: the caller's body vouches for a logbook another body (or
+  // PassTech) issued, with its own logbook number and the evidence it rests on.
+  const endorseForms = {}; // logbook id -> { body, number, level, note }
+  function renderEndorse(id, ends) {
+    const bodies = endorsable(ends);
+    if (!bodies.length) return null;
+    const f = endorseForms[id] || (endorseForms[id] = { body: bodies[0], number: "", level: "", note: "" });
+    if (!bodies.includes(f.body)) f.body = bodies[0];
+    if (f.level && !levelsFor(f.body).some(([k]) => k === f.level)) f.level = "";
+    return h("div", { class: "account-card" }, [
+      h("div", { class: "account-card-title" }, ["Endorse this logbook"]),
+      desc("Your body vouches for this car's logbook, alongside " + (activeEndorsements(ends).length ? endorsementText(ends).replace(/^Endorsed by /, "") : "its other endorsements") + ". The logbook stays one: same data, same QR sticker."),
+      h("div", { class: "field-row" }, [
+        field("Endorsed by", select(bodies.map((b) => [b, bodyName(b)]), f.body, (v) => { f.body = v; render(); })),
+        field(bodyName(f.body) + " logbook number (if it has one)", input({ value: f.number }, (v) => { f.number = v; })),
+        field("Evidence", select([["", "Pick the evidence…"]].concat(levelsFor(f.body)), f.level, (v) => { f.level = v; render(); })),
+      ]),
+      f.level ? desc(LEVEL_NAME[f.level] + ": " + LEVEL_HELP[f.level] + ".") : null,
+      field("Note (optional, recorded with it)", input({ value: f.note }, (v) => { f.note = v; })),
+      actions(btn("Endorse", () => endorse(id), "small"), btn("Cancel", () => toggle("endorse-" + id), "small secondary")),
+    ]);
+  }
+  async function endorse(id) {
+    const f = endorseForms[id];
+    if (!f.level) return say("fail", "Pick the evidence the endorsement rests on.");
+    if (!confirm("Endorse this logbook for " + bodyName(f.body) + (f.number.trim() ? " as logbook " + f.number.trim() : "") + ", " + LEVEL_NAME[f.level].toLowerCase() + " (" + LEVEL_HELP[f.level] + ")?\n\nThe endorsement is signed with your name and can't be edited afterwards.")) return;
+    try {
+      const ends = await rpc("endorse_logbook", { p_logbook: id, p_body: f.body, p_number: f.number.trim() || null, p_level: f.level, p_note: f.note.trim() || null });
+      (ui.found || []).forEach((lb) => { if (lb.id === id) lb.endorsements = ends; });
+      delete endorseForms[id];
+      ui.show["endorse-" + id] = false;
+      if (localFor(id)) await download(id, true).catch(() => {});
+      say("pass", "Endorsed for " + bodyName(f.body) + ". " + endorsementText(ends) + ".");
+    } catch (e) { fail(e); }
+  }
+  // Verify in person: the elements a scrutineer checked on the car, and
+  // what they checked on them (tube diameter, wall thickness, distances,
+  // welds, mounting plates, padding) -- a signed 'verification' record.
+  // From the logbook open below (its cage checklist lists the elements).
+  const verifyingBodies = () => [...new Set((ui.roles ? ui.roles.accreditations : []).map((a) => a.body))].filter((b) => can(b, "add_logbook_entries"));
+  // A paper logbook brought in has no cage checklist: the cage's main parts instead.
+  const CAGE_PARTS = [["main_hoop", "Main hoop"], ["front_hoop", "Front hoop or A-pillars"], ["side_bars", "Side bars and door bars"], ["roof_bars", "Roof bars"],
+    ["diagonals", "Diagonals"], ["rear_stays", "Rear stays"], ["mounting_feet", "Mounting feet and plates"], ["gussets", "Gussets"],
+    ["seat_mounts", "Seat mounting"], ["belt_mounts", "Belt anchoring"]].map(([id, name]) => ({ id, name, part: "The cage" }));
+  const verifyForm = { id: null, body: "", checks: [], picked: {}, note: "" };
+  function startVerify(s) {
+    if (ui.mode !== "library") goMode("library");
+    ui.show.verify = true;
+    app.openLocal(s.sessionId);
+    render();
+  }
+  // Each element verified so far: { name, checks (Set), by, at } by element id, the latest last.
+  function verifiedElements(vers) {
+    const m = {};
+    (vers || []).forEach((v) => (v.items || []).forEach((it) => {
+      const x = m[it.element] || (m[it.element] = { name: it.name || it.element, checks: new Set(), by: "", at: "" });
+      (it.checks || []).forEach((c) => x.checks.add(c));
+      x.by = v.by; x.at = v.at;
+    }));
+    return m;
+  }
+  function verificationSummary(vers) {
+    const m = verifiedElements(vers), ids = Object.keys(m);
+    if (!ids.length) return desc("Nothing verified in person yet.");
+    return h("details", { class: "account-more" }, [
+      h("summary", {}, ["Verified in person: " + ids.length + " element" + (ids.length === 1 ? "" : "s")]),
+      h("ul", { class: "account-records" }, ids.map((k) => h("li", {}, [
+        h("strong", {}, [m[k].name]), ": " + [...m[k].checks].map((c) => (CHECK_NAME[c] || c).toLowerCase()).join(", ") + " -- " + m[k].by + ", " + fmtDate(m[k].at)]))),
+    ]);
+  }
+  function renderVerify(rc) {
+    const srv = rc.vehicle.server;
+    const bodies = verifyingBodies();
+    if (!bodies.length) return null;
+    if (verifyForm.id !== srv.id) Object.assign(verifyForm, { id: srv.id, body: "", checks: [], picked: {}, note: "" });
+    if (!bodies.includes(verifyForm.body)) verifyForm.body = activeEndorsements(srv.endorsements).map((e) => e.body).find((b) => bodies.includes(b)) || bodies[0];
+    const els = (app.cageElements && app.cageElements()) || [];
+    const list = els.length ? els : CAGE_PARTS;
+    const parts = [...new Set(list.map((e) => e.part))];
+    const done = verifiedElements(srv.verifications);
+    const box = (checked, label, onchange) => h("label", { class: "checkbox-label" }, [h("input", { type: "checkbox", checked, onchange: (e) => { onchange(e.target.checked); render(); } }), " " + label]);
+    const picked = list.filter((e) => verifyForm.picked[e.id]).length;
+    return h("div", { class: "account-card" }, [
+      h("div", { class: "account-card-title" }, ["Verify in person"]),
+      desc("Record what you checked on the car itself: it's signed with your name, and each element shows what was verified, by whom and when. What you don't tick keeps the evidence it had."),
+      bodies.length > 1 ? field("Signed as a scrutineer of", select(bodies.map((b) => [b, bodyName(b)]), verifyForm.body, (v) => { verifyForm.body = v; })) : null,
+      h("div", { class: "account-card-subtitle" }, ["What you checked"]),
+      h("div", { class: "account-checks" }, CHECKS.map(([k, n]) => box(verifyForm.checks.includes(k), n, (on) => {
+        verifyForm.checks = on ? verifyForm.checks.concat(k) : verifyForm.checks.filter((c) => c !== k); }))),
+      h("div", { class: "account-card-subtitle" }, ["On which elements (" + picked + " ticked)"]),
+      parts.map((part) => {
+        const inPart = list.filter((e) => e.part === part);
+        const all = inPart.every((e) => verifyForm.picked[e.id]);
+        return h("div", { class: "account-verify-part" }, [
+          h("div", { class: "account-verify-part-title" }, [part, " ", btn(all ? "None" : "All", () => { inPart.forEach((e) => { verifyForm.picked[e.id] = !all; }); render(); }, "small secondary")]),
+          inPart.map((e) => box(!!verifyForm.picked[e.id], e.name + (done[e.id] ? " (verified: " + [...done[e.id].checks].map((c) => (CHECK_NAME[c] || c).toLowerCase()).join(", ") + ")" : ""),
+            (on) => { verifyForm.picked[e.id] = on; })),
+        ]);
+      }),
+      field("Note (optional: anything found, what's left to check)", input({ value: verifyForm.note }, (v) => { verifyForm.note = v; })),
+      actions(btn("Record the verification", () => submitVerify(rc), "small"), btn("Cancel", () => { ui.show.verify = false; render(); }, "small secondary")),
+    ]);
+  }
+  async function submitVerify(rc) {
+    const srv = rc.vehicle.server;
+    const els = (app.cageElements && app.cageElements()) || [];
+    const list = els.length ? els : CAGE_PARTS;
+    const items = list.filter((e) => verifyForm.picked[e.id]).map((e) => ({ element: e.id, name: e.name, part: e.part, checks: verifyForm.checks.slice(), ok: true }));
+    if (!verifyForm.checks.length) return say("fail", "Tick what you checked (tube diameter, wall thickness...).");
+    if (!items.length) return say("fail", "Tick the elements you checked.");
+    if (!confirm("Record that you verified " + items.length + " element" + (items.length === 1 ? "" : "s") + " of " + srv.digitalNumber + " in person (" + verifyForm.checks.map((c) => CHECK_NAME[c].toLowerCase()).join(", ") + ")?\n\nIt's signed with your name and can't be edited afterwards.")) return;
+    try {
+      await rpc("add_verification", { p_logbook: srv.id, p_body: verifyForm.body, p_items: items, p_note: verifyForm.note.trim() || null });
+      Object.assign(verifyForm, { id: null, checks: [], picked: {}, note: "" });
+      ui.show.verify = false;
+      await download(srv.id, true).catch(() => {});
+      say("pass", "Verification recorded on " + srv.digitalNumber + ": " + items.length + " element" + (items.length === 1 ? "" : "s") + ".");
+    } catch (e) { fail(e); }
   }
 
   // ---- Find a logbook (scrutineers) ---------------------------------------
@@ -862,7 +1034,15 @@
   // first shown -- from a search result or a logbook saved on this device.
   const recordsOf = {}; // logbook id -> its records
   const RECORD_KINDS = { issue: "Issued", amendment: "Amendment", transfer: "Transfer", correction: "Correction", note: "Note",
-    inspection: "Inspection", post_event: "Post-event inspection", dnf: "DNF" };
+    inspection: "Inspection", post_event: "Post-event inspection", dnf: "DNF", endorsement: "Endorsed", verification: "Verified in person" };
+  // A record's own line: an endorsement's body and evidence, a verification's elements.
+  function recordDetail(b) {
+    if (!b) return "";
+    if (b.level && b.body && !b.items) return " -- " + bodyName(b.body) + (b.number ? " " + b.number : "") + ", " + (LEVEL_NAME[b.level] || b.level).toLowerCase();
+    if (b.endorsement && b.endorsement.level) return " -- endorsed by " + bodyName(b.endorsement.body) + (b.endorsement.number ? " " + b.endorsement.number : "") + ", " + (LEVEL_NAME[b.endorsement.level] || b.endorsement.level).toLowerCase();
+    if (Array.isArray(b.items)) return " -- " + b.items.length + " element" + (b.items.length === 1 ? "" : "s") + " (" + [...new Set(b.items.flatMap((i) => i.checks || []))].map((c) => (CHECK_NAME[c] || c).toLowerCase()).join(", ") + ")";
+    return "";
+  }
   async function toggleRecords(id) {
     const key = "records-" + id;
     if (!ui.show[key]) {
@@ -882,6 +1062,7 @@
     return h("ol", { class: "account-records" }, recs.map((r) => h("li", {}, [
       (RECORD_KINDS[r.kind] || r.kind) + " -- " + new Date(r.created_at).toLocaleString() + " by " + r.author_email,
       r.kind === "transfer" && r.body && r.body.ownerEmail ? " -- to " + [r.body.ownerName, r.body.ownerEmail].filter(Boolean).join(", ") : "",
+      recordDetail(r.body),
       r.body && (r.body.note || r.body.notes) ? ": " + (r.body.note || r.body.notes) : ""])));
   }
   // A search result's car photo (search_logbooks' photo), downloaded once.
@@ -921,6 +1102,7 @@
       ownerName: av(s, "vehicle_owner_name"), ownerEmail: (srv && srv.ownerEmail) || av(s, "vehicle_owner_email"),
       issuedAt: srv && (srv.issuedAt || s.vehicle.logbookDate), issuedBy: srv && srv.issuedBy,
       publicToken: srv && srv.publicToken, publicEnabled: srv && srv.publicEnabled, local: s,
+      endorsements: srv && srv.endorsements,
     };
   }
   function foundInfo(lb) {
@@ -929,6 +1111,7 @@
       vin: lb.vin, hasVin: lb.hasVin, body: lb.body, bodyNumber: lb.bodyNumbers[lb.body],
       ownerName: lb.ownerName, ownerEmail: lb.ownerEmail, issuedAt: lb.issuedAt, issuedBy: lb.issuedBy && (lb.issuedBy.name || lb.issuedBy.email),
       publicToken: lb.publicToken, publicEnabled: lb.publicEnabled, local: app ? localFor(lb.id) || null : null,
+      endorsements: lb.endorsements,
     };
   }
   // A logbook's card -- the same on this device and in search results: its
@@ -940,7 +1123,7 @@
     const cls = !id ? "info" : changed || newer ? "req" : "pass";
     const details = [
       x.vin ? (x.hasVin === false ? "Chassis " : "VIN ") + x.vin : "No VIN",
-      x.body ? bodyName(x.body) + (x.bodyNumber ? " logbook " + x.bodyNumber : "") : null,
+      x.endorsements ? endorsementText(x.endorsements) : x.body ? bodyName(x.body) + (x.bodyNumber ? " logbook " + x.bodyNumber : "") : null,
       x.ownerName || x.ownerEmail ? "owner " + [x.ownerName, x.ownerEmail].filter(Boolean).join(", ") : null,
       id ? "issued " + fmtDate(x.issuedAt) + (x.issuedBy ? " by " + x.issuedBy : "") : "not issued yet",
       s ? "saved on this device " + new Date(s.updatedAt).toLocaleDateString() + (openNow(s) && app.workspaceShown() ? " (open)" : "") : null,
@@ -962,7 +1145,12 @@
         s && id ? btn("View the event log", () => app.openLocal(s.sessionId, "events"), "small secondary") : null,
         id ? recordHistoryButton(id) : null,
         id ? btn(ui.show["design-" + id] ? "Hide design history" : "Design history", () => toggle("design-" + id), "small secondary") : null,
-        id && staff ? btn("QR sticker", () => logbookSticker(id), "small secondary") : null,
+        id && staff ? btn("QR sticker", () => logbookSticker(id, x.body), "small secondary") : null,
+        // A body that endorsed it may print its own sticker: it opens the same logbook.
+        ...(id && staff ? activeEndorsements(x.endorsements).map((e) => e.body).filter((b) => b !== x.body && myAccs(b).length)
+          .map((b) => btn(bodyName(b) + " sticker", () => logbookSticker(id, b), "small secondary")) : []),
+        id && staff && x.status === "active" && endorsable(x.endorsements).length ? btn("Endorse", () => toggle("endorse-" + id), ui.show["endorse-" + id] ? "small" : "small secondary") : null,
+        s && id && staff && verifyingBodies().length ? btn("Verify in person", () => startVerify(s), "small secondary") : null,
         id && app ? saveButton(id, s ? "Refresh" : "Save to this device", s && newer && !changed ? "small" : "small secondary", x.number) : null,
         s && id && changed && staff ? btn("Upload changes", () => uploadChanges(s), "small") : null,
         s && !id && staff ? btn("Issue online", () => issueOnline(s), "small") : null,
@@ -975,6 +1163,7 @@
           : id && x.publicToken ? h("span", { class: "element-desc" }, ["Public link off"]) : null,
         s ? btn("Delete", () => deleteLocalLogbook(s), "small secondary") : null,
       ),
+      open && id && ui.show["endorse-" + id] ? renderEndorse(id, x.endorsements) : null,
       open && id ? recordHistory(id) : null,
       open && id && ui.show["design-" + id] ? logbookDesignPanel(id) : null,
     ])]);
@@ -1428,11 +1617,13 @@
     } catch (e) { fail(e); }
   }
   // A logbook's sticker (cage, logbook cover): the one already issued, else a new one.
-  async function logbookSticker(id) {
+  // body: whose sticker (the car's own is its first endorsing body's; another body that endorsed
+  // it may have its own) -- every one opens the same logbook.
+  async function logbookSticker(id, body) {
     try {
-      const list = (await rpc("list_stickers", { p: { logbook: id } })).filter((s) => !s.voidedAt && s.kind === "logbook");
+      const list = (await rpc("list_stickers", { p: { logbook: id } })).filter((s) => !s.voidedAt && s.kind === "logbook" && (!body || !s.body || s.body === body));
       if (list.length) return Stickers.printDialog(list.slice(-1));
-      Stickers.printDialog([await rpc("issue_sticker", { p: { kind: "logbook", logbook: id } })]);
+      Stickers.printDialog([await rpc("issue_sticker", { p: Object.assign({ kind: "logbook", logbook: id }, body ? { body } : {}) })]);
     } catch (e) { fail(e); }
   }
   function renderSheetStickers(t, staff) {
@@ -2518,6 +2709,13 @@
   // disciplines to someone already accredited (their email).
   const accForm = { email: "", name: "", body: "", role: "scrutineer", license: "", code: "", expires: "", discs: {}, person: null };
   let adminEmail = "";
+  async function setBodyLevel(b, level) {
+    try {
+      await rpc("set_body_logbook_level", { p_body: b.id, p_level: level });
+      b.logbook_min_level = level;
+      say("pass", b.name + " endorses logbooks on " + LEVEL_NAME[level].toLowerCase() + " evidence or better: " + LEVEL_HELP[level] + ".");
+    } catch (e) { fail(e); render(); }
+  }
   async function saveBody() {
     try { await rpc("save_body", { p_id: bodyForm.id.trim().toLowerCase(), p_name: bodyForm.name.trim(), p_number_note: bodyForm.note.trim() || null }); Object.assign(bodyForm, { id: "", name: "", note: "" }); ui.show.addBody = false; ui.show.editBody = false; say("pass", "Sanctioning body saved."); loadAll(); }
     catch (e) { fail(e); }
@@ -2861,6 +3059,10 @@
     const out = [
       h("h3", { class: "account-event-title" }, [b.name + " (" + bodyCode(b.id) + ")" + (accStatus(b) !== "active" ? " -- " + accStatus(b) : "")]),
       b.logbook_number_note ? desc("Logbook numbers: " + b.logbook_number_note) : null,
+      // The least evidence its scrutineers endorse a logbook on (set_body_logbook_level).
+      isOrganizer(b.id)
+        ? h("div", { class: "field-row" }, [field("Endorses logbooks on", select(LEVELS.map(([k, n]) => [k, n + " evidence or better"]), b.logbook_min_level || "paper", (v) => setBodyLevel(b, v)))])
+        : desc("Endorses logbooks on " + LEVEL_NAME[b.logbook_min_level || "paper"].toLowerCase() + " evidence or better."),
       admin ? actions(
         btn("Edit body", () => { Object.assign(bodyForm, { id: b.id, name: b.name, note: b.logbook_number_note || "" }); toggle("editBody"); }, ui.show.editBody ? "small" : "small secondary"),
         accStatus(b) === "active" ? btn("Disable body", () => setBodyState(b, "disabled"), "small secondary") : btn("Re-enable body", () => setBodyState(b, "active"), "small secondary"),
@@ -3512,7 +3714,8 @@
     const vp = ui.publicView.vehiclePhotos || [], cp = ui.publicView.cagePhotos || [];
     return h("div", {}, [
       h("div", { class: "account-card-title" }, [vehicleLine(v) || "Logbook", " · ", d.digitalNumber]),
-      desc([d.bodyName + (d.bodyNumbers[d.body] ? " logbook " + d.bodyNumbers[d.body] : ""), d.vin ? "VIN " + d.vin : null, "status: " + d.status, "issued " + fmtDate(d.issuedAt)].filter(Boolean).join(" · ")),
+      desc([d.endorsements ? endorsementText(d.endorsements) : d.bodyName + (d.bodyNumbers[d.body] ? " logbook " + d.bodyNumbers[d.body] : ""), d.vin ? "VIN " + d.vin : null, "status: " + d.status, "issued " + fmtDate(d.issuedAt)].filter(Boolean).join(" · ")),
+      verificationSummary(d.records.filter((r) => r.kind === "verification").map((r) => ({ at: r.createdAt, by: r.author, items: (r.body && r.body.items) || [] }))),
       issueRec && issueRec.body.owner ? desc("Owner: " + [issueRec.body.owner.name, issueRec.body.owner.email].filter(Boolean).join(", ")) : null,
       vp.length ? gallery(vp) : null,
       ui.publicView.model ? h("div", { class: "account-public-model" }, [h("img", { src: ui.publicView.model, alt: "The cage's 3D model" })]) : null,
@@ -3520,7 +3723,8 @@
       cp.length ? h("h4", {}, ["Rollcage pictures"]) : null,
       cp.length ? gallery(cp) : null,
       h("ol", { class: "account-records" }, d.records.map((r) => h("li", {}, [
-        r.kind + " -- " + new Date(r.createdAt).toLocaleDateString() + " by " + r.author + (r.license ? " (" + r.authorBody.toUpperCase() + " " + r.license + ")" : ""),
+        (RECORD_KINDS[r.kind] || r.kind) + " -- " + new Date(r.createdAt).toLocaleDateString() + " by " + r.author + (r.license ? " (" + r.authorBody.toUpperCase() + " " + r.license + ")" : ""),
+        recordDetail(r.body),
         r.body && (r.body.note || r.body.notes) ? ": " + (r.body.note || r.body.notes) : "",
       ]))),
     ]);
@@ -3936,8 +4140,9 @@
   };
   // The other site's address (locally: this page with ?site=).
   function otherSite() {
+    // (passtechpro.frogracing.us is the Scrutineering site's new address.)
     const other = SITE === "logbook" ? "scrutineering" : "logbook";
-    if (/^(logbook|scrutineering)\./.test(location.hostname)) return location.protocol + "//" + location.hostname.replace(/^(logbook|scrutineering)\./, other + ".") + "/";
+    if (/^(logbook|scrutineering|passtechpro)\./.test(location.hostname)) return location.protocol + "//" + location.hostname.replace(/^(logbook|scrutineering|passtechpro)\./, other + ".") + "/";
     return location.pathname + "?site=" + other;
   }
 
@@ -4083,12 +4288,19 @@
     if (app.workspaceShown()) {
       const rc = app.currentRollcage();
       const issued = rc.vehicle && rc.vehicle.server;
+      const staff = ui.roles.accreditations.length > 0;
       return [openLogbookBar([
         btn("View the rollcage", () => app.showPart("rollcage"), "small secondary"),
         issued ? btn("View the event log", () => app.showPart("events"), "small secondary") : null,
-        issued && issued.id && ui.roles.accreditations.length ? btn("QR sticker", () => logbookSticker(issued.id), "small secondary") : null,
+        issued && issued.id && staff ? btn("QR sticker", () => logbookSticker(issued.id, issued.issuingBody), "small secondary") : null,
+        issued && issued.id && staff && endorsable(issued.endorsements).length ? btn("Endorse", () => toggle("endorse-" + issued.id), ui.show["endorse-" + issued.id] ? "small" : "small secondary") : null,
+        issued && issued.id && staff && verifyingBodies().length ? btn("Verify in person", () => toggle("verify"), ui.show.verify ? "small" : "small secondary") : null,
         btn("Logbook library", () => goMode("library"), "small secondary"),
-      ])];
+      ]),
+      issued && issued.id ? desc(endorsementText(issued.endorsements) + ".") : null,
+      issued && issued.id ? verificationSummary(issued.verifications) : null,
+      issued && issued.id && staff && ui.show["endorse-" + issued.id] ? renderEndorse(issued.id, issued.endorsements) : null,
+      issued && issued.id && staff && ui.show.verify ? renderVerify(rc) : null];
     }
     const out = [section("device", "On this device (" + app.listLocal().length + ")", renderSync())];
     if (ui.garage.length || !isStaff()) out.push(section("garage", "My garage (" + ui.garage.length + ")", renderGarage()));
