@@ -34,7 +34,7 @@
     acc("a4", "Riley Brooks", "riley.brooks@example.com", "scrutineer", null, "DRC-009", iso(-118), "09", null),
     acc("a5", "Taylor Kim", "taylor.kim@example.com", "scrutineer", "rally", "DRC-031", iso(156), "31", null, { disabled_at: at(-40) }),
   ];
-  const roles = { email: ME, admin: false, expired: [],
+  const roles = { email: ME, admin: /demo=admin/.test(location.search), expired: [],
     accreditations: [{ id: "a1", body: "drc", bodyName: "Demo Rally Club", role: "technical_director", discipline: null, permissions: ALL, licenseExpires: iso(156) },
       { id: "a7", body: "passtech", bodyName: "PassTech", role: "scrutineer", discipline: null, permissions: ["issue_logbooks", "add_logbook_entries"], licenseExpires: iso(156) }] };
 
@@ -440,6 +440,19 @@
       return lbEnds;
     },
     add_verification: (a) => { lbVerifications.push({ kind: "verification", body: { items: a.p_items, note: a.p_note }, createdAt: new Date().toISOString() }); return { id: "v" + lbVerifications.length }; },
+    // My account (20261215000000_plans_credits.sql): Pro user until next spring, 3 credits; the club's plan.
+    my_account: () => ({ email: ME, firstName: "Alex", lastName: "Morgan", wantedPlan: "pro_user", hasProfile: true,
+      plan: { plan: "pro_user", endsAt: at(120), status: "active", paypal: true }, credits: 3, creditsRequired: false,
+      creditHistory: [{ delta: -1, reason: "use", at: at(-3), logbook: "FL-3HW8-T2NC", body: "passtech" },
+        { delta: 4, reason: "purchase", at: at(-30), payment: { provider: "paypal", ref: "8XK29174DH1234", amount: 60, currency: "USD" } }],
+      subscriptions: [], bodies: [{ body: "drc", plan: { plan: "organization", endsAt: at(20), status: "active" }, credits: 12 }] }),
+    save_my_profile: () => null,
+    admin_subscriptions: () => [
+      { id: "s1", body: "drc", bodyName: "Demo Rally Club", plan: "organization", status: "active", endsAt: at(20), paypal: null, credits: 12 },
+      { id: "s2", email: "jordan.lee@example.com", name: "Jordan Lee", plan: "fabricator_pro", status: "cancelled", endsAt: at(45), paypal: "I-ABC", credits: 0 },
+      { id: "s3", email: ME, name: "Alex Morgan", plan: "pro_user", status: "active", endsAt: at(120), paypal: "I-DEF", credits: 3 },
+      { id: "s4", email: "sam.patel@example.com", name: "Sam Patel", plan: "pro_user", status: "cancelled", endsAt: at(-10), paypal: "I-GHI", credits: 1 }],
+    admin_wanted_plans: () => [{ email: "riley.brooks@example.com", name: "Riley Brooks", wantedPlan: "fabricator_pro", since: at(-2) }],
     set_body_logbook_level: (a) => { bodies.find((b) => b.id === a.p_body).logbook_min_level = a.p_level; return null; },
   };
   const TABLES = { bodies: () => bodies, body_disciplines: () => disciplines, accreditations: () => accreditations, tech_sheet_templates: templates, records: () => [] };
@@ -491,6 +504,8 @@
         return { data: { subscription: { unsubscribe() {} } } };
       },
       signOut: async () => ({ error: null }), signInWithOtp: async () => ({ error: null }), verifyOtp: async () => ({ error: null }),
+      signInWithPassword: async () => ({ error: null }), signUp: async () => ({ data: { session: null }, error: null }),
+      resetPasswordForEmail: async () => ({ error: null }), updateUser: async () => ({ error: null }),
       getSession: async () => ({ data: { session: { user: { id: "demo-user", email: ME } } }, error: null }),
     },
     rpc: async (fn, args) => (RPC[fn] ? result(() => RPC[fn](args || {})) : (console.warn("demo server: no rpc", fn), { data: null, error: null })),

@@ -376,3 +376,15 @@ a.account-crumb:hover { text-decoration: underline; }
 .account-verify-part { margin: 8px 0; }
 .account-verify-part .checkbox-label { display: block; margin: 2px 0 2px 4px; }
 .account-verify-part-title { font-size: 0.9rem; color: var(--muted); margin-bottom: 2px; display: flex; align-items: center; gap: 8px; }
+
+/* Sign-in links, sign-up plans, My account (account.js renderSignIn, renderAccount) */
+.btn-link { background: none; border: none; padding: 4px 6px; color: var(--accent); font: inherit; font-size: 0.9rem; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.account-plans, .account-subscribe { display: grid; gap: 8px; margin: 4px 0 8px; }
+.account-plan { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.account-subscribe .account-plan { cursor: default; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.account-plan.picked { border-color: var(--accent); }
+.account-plan input { margin-top: 4px; }
+.account-paypal { min-width: 220px; max-width: 320px; }
+.account-price { padding: 8px 0; font-weight: 600; }
+.account-panel input[type="password"] { min-width: 220px; }
+@media (max-width: 640px) { .account-panel input[type="password"] { min-width: 0; width: 100%; } }

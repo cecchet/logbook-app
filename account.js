@@ -46,7 +46,12 @@
     bodyTab: "scrutineers",
     show: {},             // forms opened by their button: createEvent, addCompetitor, msrImport, addAcc, addBody, addAdmin
     open: { device: true, garage: true, find: false, events: true, admin: true },
-    signIn: { email: "", sent: false, code: "", busy: false },
+    // tab: signin | signup | code (a sign-in code by email) | reset (a password link by email).
+    signIn: { tab: "signin", email: "", password: "", first: "", last: "", plan: "free", sent: false, code: "", busy: false },
+    // Set after a password link (Supabase's PASSWORD_RECOVERY): the new-password form shows.
+    recovery: false,
+    // my_account(), and PayPal's settings (api/paypal); null until read.
+    account: null, paypal: null,
     message: null,        // { kind: "pass" | "fail", text }
     issued: null,         // the last logbook issued here
     found: null,          // search_logbooks() results
@@ -142,6 +147,7 @@
     try {
       ui.roles = await rpc("my_roles");
       ui.garage = await rpc("my_garage");
+      loadAccount();
       await refreshHeads();
       const b = await sb.from("bodies").select("*").order("name");
       if (b.error) throw b.error;
@@ -216,33 +222,146 @@
   const canChange = (a) => ui.roles.admin || (a.role !== "technical_director" && a.email !== ui.roles.email && accPermissions(a).every((p) => canIn(a.body_id, a.discipline, p)));
 
   // ---- Sign-in ---------------------------------------------------------
+  // With an email and a password; or, once, a sign-in code by email (an account made before
+  // passwords, a forgotten password: "Forgot your password?" emails a link to set one).
+  // Creating an account takes a first and last name and the plan wanted (save_my_profile, once
+  // signed in); Supabase emails a link to confirm the address first.
+  const PLAN_NAME = { free: "Free", pro_user: "Pro user", fabricator_pro: "Fabricator Pro", organization: "Organization plan" };
+  const PLAN_TEXT = {
+    free: "PassTech as it is today, with your gear on your devices. No end date.",
+    pro_user: "PassTech's stronger tag reader, and your gear, tech sheets and rollcage library synced to the cloud, on any device.",
+    fabricator_pro: "Everything in Pro user, plus your listing as a fabricator, design reviews in the Rollcage tool and online support.",
+  };
+  const authRedirect = () => location.origin + location.pathname;
+  async function passwordSignIn() {
+    const f = ui.signIn, email = f.email.trim();
+    if (!email.includes("@") || !f.password) return say("fail", "Enter your email and your password.");
+    f.busy = true; render();
+    const { error } = await sb.auth.signInWithPassword({ email, password: f.password });
+    f.busy = false;
+    if (error) {
+      render();
+      return say("fail", /invalid login/i.test(error.message)
+        ? "Wrong email or password. No password yet (an account made with sign-in links)? Use \u201cForgot your password?\u201d to set one."
+        : /not confirmed/i.test(error.message) ? "Confirm your email address first: open the link we emailed you when you created the account." : error.message);
+    }
+    f.password = "";
+  }
+  async function signUp() {
+    const f = ui.signIn, email = f.email.trim();
+    if (!f.first.trim() || !f.last.trim()) return say("fail", "Enter your first and last name.");
+    if (!email.includes("@")) return say("fail", "Enter your email address.");
+    if (f.password.length < 8) return say("fail", "Choose a password of at least 8 characters.");
+    f.busy = true; render();
+    const { data, error } = await sb.auth.signUp({ email, password: f.password,
+      options: { emailRedirectTo: authRedirect(), data: { first_name: f.first.trim(), last_name: f.last.trim(), plan: f.plan } } });
+    f.busy = false;
+    if (error) { render(); return say("fail", /registered|exists/i.test(error.message) ? "There's already an account with this email: sign in instead (or use \u201cForgot your password?\u201d)." : error.message); }
+    f.password = "";
+    // Confirmations on (Supabase's default): no session until the emailed link is opened.
+    if (!data.session) { f.sent = "confirm"; render(); }
+  }
+  async function sendPasswordLink() {
+    const f = ui.signIn, email = f.email.trim();
+    if (!email.includes("@")) return say("fail", "Enter your email address.");
+    f.busy = true; render();
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: authRedirect() });
+    f.busy = false;
+    if (error) { render(); return fail(error); }
+    f.sent = "reset"; ui.message = null; render();
+  }
   async function sendSignIn() {
     const email = ui.signIn.email.trim();
     if (!email.includes("@")) return say("fail", "Enter your email address.");
     ui.signIn.busy = true; render();
-    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: authRedirect(), shouldCreateUser: false } });
     ui.signIn.busy = false;
-    if (error) return fail(error);
-    ui.signIn.sent = true; ui.message = null; render();
+    if (error) { render(); return say("fail", /signups not allowed|not found/i.test(error.message) ? "No account with this email: create one instead." : error.message); }
+    ui.signIn.sent = "code"; ui.message = null; render();
   }
   async function verifyCode() {
     const { error } = await sb.auth.verifyOtp({ email: ui.signIn.email.trim(), token: ui.signIn.code.trim(), type: "email" });
     if (error) fail(error);
   }
+  async function setNewPassword(pw, again) {
+    if (pw.length < 8) return say("fail", "Choose a password of at least 8 characters.");
+    if (pw !== again) return say("fail", "The two passwords differ.");
+    const { error } = await sb.auth.updateUser({ password: pw });
+    if (error) return fail(error);
+    ui.recovery = false; passwordForm.pw = ""; passwordForm.again = "";
+    say("pass", "Password set: sign in with it from now on.");
+  }
+  const passwordForm = { pw: "", again: "" };
+  function renderSetPassword(title, onCancel) {
+    return h("div", { class: "account-card" }, [
+      h("div", { class: "account-card-title" }, [title]),
+      h("div", { class: "field-row" }, [
+        field("New password (8 characters or more)", input({ type: "password", value: passwordForm.pw, autocomplete: "new-password" }, (v) => { passwordForm.pw = v; })),
+        field("Again", input({ type: "password", value: passwordForm.again, autocomplete: "new-password", onkeydown: (e) => { if (e.key === "Enter") setNewPassword(passwordForm.pw, passwordForm.again); } }, (v) => { passwordForm.again = v; })),
+      ]),
+      actions(btn("Save the password", () => setNewPassword(passwordForm.pw, passwordForm.again)), onCancel ? btn("Cancel", onCancel, "secondary") : null),
+    ]);
+  }
   function renderSignIn() {
-    if (ui.signIn.sent) {
+    const f = ui.signIn;
+    const tab = (t) => () => { f.tab = t; f.sent = false; ui.message = null; render(); };
+    const emailField = (enter) => field("Email", input({ value: f.email, inputmode: "email", autocomplete: "email", placeholder: "you@example.com", onkeydown: (e) => { if (e.key === "Enter") enter(); } }, (v) => { f.email = v; }));
+    if (f.sent === "confirm") {
+      return [h("p", {}, ["Almost done: we emailed a link to ", h("strong", {}, [f.email]), ". Open it to confirm your address, then sign in with your password."]),
+        actions(btn("Sign in", tab("signin"), "secondary"))];
+    }
+    if (f.sent === "reset") {
+      return [h("p", {}, ["We emailed a link to ", h("strong", {}, [f.email]), ". Open it on this device to choose your password."]),
+        actions(btn("Back to sign in", tab("signin"), "secondary"))];
+    }
+    if (f.sent === "code") {
       return [
-        h("p", {}, ["We sent a sign-in email to ", h("strong", {}, [ui.signIn.email]), ". Open its link on this device, or type the code it contains:"]),
-        h("div", { class: "field-row" }, [field("Code", input({ value: ui.signIn.code, inputmode: "numeric", autocomplete: "one-time-code", placeholder: "123456" }, (v) => { ui.signIn.code = v; }))]),
-        actions(btn("Sign in", verifyCode), btn("Use another email", () => { ui.signIn.sent = false; ui.signIn.code = ""; render(); }, "secondary")),
+        h("p", {}, ["We sent a sign-in email to ", h("strong", {}, [f.email]), ". Open its link on this device, or type the code it contains:"]),
+        h("div", { class: "field-row" }, [field("Code", input({ value: f.code, inputmode: "numeric", autocomplete: "one-time-code", placeholder: "123456" }, (v) => { f.code = v; }))]),
+        actions(btn("Sign in", verifyCode), btn("Back", () => { f.sent = false; f.code = ""; render(); }, "secondary")),
       ];
     }
-    return [
-      desc("Scrutineers and car owners: sign in with your email to issue, update or view logbooks. No password: we email you a sign-in link."),
+    const tabs = h("div", { class: "account-tabs" }, [["signin", "Sign in"], ["signup", "Create an account"]].map(([t, label]) =>
+      h("button", { type: "button", class: "account-tab" + (f.tab === t || (t === "signin" && f.tab !== "signup") ? " on" : ""), onclick: tab(t) }, [label])));
+    if (f.tab === "signup") {
+      return [tabs,
+        desc("One account for PassTech Pro, PassTech, the Rollcage tool and your car's logbook."),
+        h("div", { class: "field-row" }, [
+          field("First name", input({ value: f.first, autocomplete: "given-name" }, (v) => { f.first = v; })),
+          field("Last name", input({ value: f.last, autocomplete: "family-name" }, (v) => { f.last = v; })),
+        ]),
+        h("div", { class: "field-row" }, [
+          emailField(signUp),
+          field("Password (8 characters or more)", input({ type: "password", value: f.password, autocomplete: "new-password" }, (v) => { f.password = v; })),
+        ]),
+        h("div", { class: "account-card-subtitle" }, ["Your plan"]),
+        h("div", { class: "account-plans" }, ["free", "pro_user", "fabricator_pro"].map((k) => h("label", { class: "account-plan" + (f.plan === k ? " picked" : "") }, [
+          h("input", { type: "radio", name: "signup-plan", checked: f.plan === k, onchange: () => { f.plan = k; render(); } }),
+          h("span", {}, [h("strong", {}, [PLAN_NAME[k]]), k === "free" ? "" : " -- price to be announced", h("br"), h("span", { class: "element-desc" }, [PLAN_TEXT[k]])]),
+        ]))),
+        f.plan !== "free" ? desc("You start on Free; once your account is ready, subscribe to " + PLAN_NAME[f.plan] + " under My account.") : null,
+        actions(h("button", { type: "button", class: "btn", disabled: f.busy, onclick: signUp }, [f.busy ? "Creating…" : "Create my account"])),
+        desc("Scrutineers: create your account with the email your technical director accredited."),
+      ];
+    }
+    if (f.tab === "reset") {
+      return [tabs,
+        desc("We'll email you a link to choose a new password -- also the way to set one for an account made with sign-in links."),
+        h("div", { class: "field-row" }, [emailField(sendPasswordLink)]),
+        actions(h("button", { type: "button", class: "btn", disabled: f.busy, onclick: sendPasswordLink }, [f.busy ? "Sending…" : "Email me a link"]), btn("Back", tab("signin"), "secondary")),
+      ];
+    }
+    return [tabs,
       h("div", { class: "field-row" }, [
-        field("Email", input({ value: ui.signIn.email, inputmode: "email", autocomplete: "email", placeholder: "you@example.com", onkeydown: (e) => { if (e.key === "Enter") sendSignIn(); } }, (v) => { ui.signIn.email = v; })),
+        emailField(passwordSignIn),
+        field("Password", input({ type: "password", value: f.password, autocomplete: "current-password", onkeydown: (e) => { if (e.key === "Enter") passwordSignIn(); } }, (v) => { f.password = v; })),
       ]),
-      actions(h("button", { type: "button", class: "btn", disabled: ui.signIn.busy, onclick: sendSignIn }, [ui.signIn.busy ? "Sending…" : "Email me a sign-in link"])),
+      actions(
+        h("button", { type: "button", class: "btn", disabled: f.busy, onclick: passwordSignIn }, [f.busy ? "Signing in…" : "Sign in"]),
+        h("button", { type: "button", class: "btn-link", onclick: tab("reset") }, ["Forgot your password?"]),
+        h("button", { type: "button", class: "btn-link", onclick: sendSignIn, title: "We email you a one-time code or link instead" }, ["Email me a sign-in code"]),
+      ),
+      desc("No account yet? ", h("button", { type: "button", class: "btn-link", onclick: tab("signup") }, ["Create one"]), " -- free."),
     ];
   }
 
@@ -4137,6 +4256,7 @@
     logbooks: { title: "Digital logbooks", text: "A car's logbook: create a new one, or open one from the logbook library -- on this device and online." },
     annual: { title: "Annual safety stickers", text: "Season stickers for helmets, HANS, seats, fire extinguishers and suppression systems -- outside an event, from a competitor's application or last season's sticker." },
     bodies: { title: "Sanctioning bodies, scrutineers and tech sheets", text: "Technical directors, scrutineers, their licenses and permissions, and each body's tech sheets." },
+    account: { title: "My account", text: "Your plan and when it ends, your logbook credits, your name and password -- and your body's plan, for technical directors." },
   };
   // The other site's address (locally: this page with ?site=).
   function otherSite() {
@@ -4153,8 +4273,8 @@
     // Sanctioning bodies: organizers, and whoever manages a body's scrutineers.
     const manager = organizer || MANAGE.some(canAnywhere);
     return SITE === "scrutineering"
-      ? (staff ? ["event"] : []).concat(ANNUAL_PERMS.some(canAnywhere) ? ["annual"] : [], ["logbooks", "directory"], organizer ? ["events"] : [], manager ? ["bodies"] : [])
-      : ["create", "library"].concat(canAnywhere("issue_logbooks") ? ["requests"] : [], ["directory"], manager ? ["bodies"] : []);
+      ? (staff ? ["event"] : []).concat(ANNUAL_PERMS.some(canAnywhere) ? ["annual"] : [], ["logbooks", "directory"], organizer ? ["events"] : [], manager ? ["bodies"] : [], ["account"])
+      : ["create", "library"].concat(canAnywhere("issue_logbooks") ? ["requests"] : [], ["directory"], manager ? ["bodies"] : [], ["account"]);
   }
   // The home screen shows the modes only; Event and Admin modes don't use
   // the logbook editor, and the library starts on its list -- each hides it.
@@ -4165,7 +4285,9 @@
     if (app && (mode !== "create" || (app.currentRollcage().vehicle || {}).server)) app.hideWorkspace();
     // Each section starts on its list: no event or body left open from before.
     if (mode !== ui.mode) { ui.event = null; closeTechSheet(); ui.body = null; ui.templateEdit = null; ui.show = {}; }
-    ui.mode = mode; ui.message = null; render();
+    ui.mode = mode; ui.message = null;
+    if (mode === "account") { loadAccount(); loadAccountExtras(); }
+    render();
     holder.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   // One card per mode, numbered.
@@ -4328,7 +4450,218 @@
     }
     if (m === "bodies") out.push(renderBodies());
     if (m === "annual") out.push(renderAnnual());
+    if (m === "account") out.push(renderAccount());
     return out;
+  }
+
+  // ---- My account: plan, credits, name, password (20261215000000_plans_credits.sql) ----
+  async function loadAccount() {
+    try {
+      ui.account = await rpc("my_account");
+      // Signed up with a name and a plan (signUp's metadata): saved once, on the first sign-in.
+      const md = (ui.session && ui.session.user.user_metadata) || {};
+      if (!ui.account.hasProfile && (md.first_name || md.last_name)) ui.account = await rpc("save_my_profile", { p_first: md.first_name || "", p_last: md.last_name || "", p_wanted: md.plan || "free" });
+      render();
+    } catch (e) { ui.account = null; } // (Not set up yet: no My account details.)
+  }
+  // PayPal's settings and (Frog Racing) every paid plan: when My account opens.
+  let extrasLoading = false;
+  async function loadAccountExtras() {
+    if (extrasLoading) return;
+    extrasLoading = true;
+    if (!ui.paypal) ui.paypal = await fetch("/api/paypal").then((r) => r.json()).catch(() => ({ ready: false }));
+    extrasLoading = false;
+    if (ui.roles && ui.roles.admin) {
+      try { ui.adminSubs = await rpc("admin_subscriptions"); ui.adminWanted = await rpc("admin_wanted_plans"); render(); } catch (e) { fail(e); }
+    }
+  }
+  const planLine = (pl) => !pl || pl.plan === "free" ? "Free -- no end date"
+    : PLAN_NAME[pl.plan] + (pl.status === "cancelled" ? " -- cancelled, ends " : " -- renews by ") + fmtDate(pl.endsAt);
+  const REASONS = { purchase: "Bought", grant: "Given by Frog Racing", plan: "With the plan", use: "Used", refund: "Refunded", adjust: "Adjusted" };
+  function creditHistory(list) {
+    if (!list || !list.length) return desc("No credits yet.");
+    return h("details", { class: "account-more" }, [h("summary", {}, ["History"]),
+      h("ul", { class: "account-records" }, list.map((c) => h("li", {}, [
+        fmtDate(c.at) + " -- " + (c.delta > 0 ? "+" : "") + c.delta + " " + (REASONS[c.reason] || c.reason),
+        c.logbook ? ": logbook " + c.logbook + (c.body ? " (" + bodyName(c.body) + ")" : "") : "",
+        c.payment && c.payment.ref ? " -- PayPal " + c.payment.ref + (c.payment.amount ? ", $" + c.payment.amount : "") : "",
+        c.note && c.reason !== "use" && c.reason !== "purchase" ? ": " + c.note : ""])))]);
+  }
+  const nameForm = { first: null, last: null };
+  async function saveName() {
+    try { ui.account = await rpc("save_my_profile", { p_first: nameForm.first, p_last: nameForm.last, p_wanted: null }); nameForm.first = nameForm.last = null; say("pass", "Name saved."); }
+    catch (e) { fail(e); }
+  }
+  // PayPal's buttons (its JavaScript SDK, loaded once for subscriptions and orders alike).
+  let paypalSdk = null;
+  function loadPaypal() {
+    const c = ui.paypal;
+    if (!paypalSdk) paypalSdk = new Promise((ok, no) => {
+      const sc = document.createElement("script");
+      sc.src = "https://www.paypal.com/sdk/js?client-id=" + encodeURIComponent(c.clientId) + "&currency=USD&vault=true&components=buttons";
+      sc.onload = () => ok(window.paypal); sc.onerror = () => { paypalSdk = null; no(new Error("PayPal couldn't load")); };
+      document.head.appendChild(sc);
+    });
+    return paypalSdk;
+  }
+  async function paypalApi(body) {
+    const { data } = await sb.auth.getSession();
+    const r = await fetch("/api/paypal", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (data.session && data.session.access_token) }, body: JSON.stringify(body) });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(out.error || "error " + r.status);
+    return out;
+  }
+  // A box PayPal draws its buttons into, once it's on the page (render() replaces the panel: the
+  // buttons are drawn again each time).
+  function paypalBox(id, draw) {
+    const box = h("div", { class: "account-paypal", id });
+    setTimeout(() => {
+      const el = document.getElementById(id);
+      if (!el || el.dataset.drawn) return;
+      el.dataset.drawn = "1";
+      loadPaypal().then((pp) => draw(pp, "#" + id)).catch((e) => { el.textContent = e.message; });
+    }, 0);
+    return box;
+  }
+  function subscribeButton(plan) {
+    return paypalBox("pp-sub-" + plan, (pp, sel) => pp.Buttons({
+      style: { layout: "horizontal", label: "subscribe", tagline: false },
+      createSubscription: (data, actions) => actions.subscription.create({ plan_id: ui.paypal.plans[plan], custom_id: me() }),
+      onApprove: (data) => paypalApi({ action: "subscription", subscriptionId: data.subscriptionID })
+        .then(() => { say("pass", "Subscribed to " + PLAN_NAME[plan] + ". Thank you!"); return loadAccount(); }, fail),
+      onError: (e) => fail(e),
+    }).render(sel));
+  }
+  const buyForm = { count: "1" };
+  function buyCreditsButton(body) {
+    const id = "pp-credits-" + (body || "me") + "-" + buyForm.count;
+    return paypalBox(id, (pp, sel) => pp.Buttons({
+      style: { layout: "horizontal", tagline: false },
+      createOrder: (data, actions) => {
+        const n = +buyForm.count, total = (ui.paypal.creditPrice * n).toFixed(2);
+        return actions.order.create({ intent: "CAPTURE", purchase_units: [{
+          description: n + " PassTech Pro logbook credit" + (n === 1 ? "" : "s") + (body ? " for " + bodyName(body) : ""),
+          custom_id: "credits:" + (body ? "body:" + body : me()) + ":" + n,
+          amount: { currency_code: "USD", value: total } }], application_context: { shipping_preference: "NO_SHIPPING" } });
+      },
+      onApprove: (data, actions) => actions.order.capture().then(() => paypalApi({ action: "credits", orderId: data.orderID }))
+        .then((out) => { say("pass", "Credits added: " + out.credits + " available."); ui.bodyAccounts = {}; return loadAccount(); }, fail),
+      onError: (e) => fail(e),
+    }).render(sel));
+  }
+  function buyCredits(body) {
+    const c = ui.paypal;
+    if (!c) return desc("Loading…");
+    if (!c.ready || !c.creditPrice) return desc("Buying credits online opens soon. Until then, Frog Racing adds them for you: info@frogracing.us.");
+    return h("div", {}, [
+      h("div", { class: "field-row" }, [field("Credits", select([["1", "1"], ["5", "5"], ["10", "10"], ["25", "25"]], buyForm.count, (v) => { buyForm.count = v; render(); })),
+        h("div", { class: "field" }, [h("label", {}, ["Price"]), h("div", { class: "account-price" }, ["$" + (c.creditPrice * +buyForm.count).toFixed(2)])])]),
+      buyCreditsButton(body),
+    ]);
+  }
+  function renderAccount() {
+    const a = ui.account;
+    if (!a) return [desc("Your account's details aren't available yet."), actions(btn("Try again", loadAccount, "small secondary"))];
+    if (!ui.paypal) setTimeout(loadAccountExtras, 0);
+    const c = ui.paypal || {};
+    const pl = a.plan;
+    const subscribable = ["pro_user", "fabricator_pro"].filter((k) => plan_rank(k) > plan_rank(pl.plan));
+    const out = [
+      h("div", { class: "account-card" }, [
+        h("div", { class: "account-card-title" }, ["Your plan"]),
+        h("p", {}, [h("strong", {}, [planLine(pl)])]),
+        pl.plan !== "free" ? desc(PLAN_TEXT[pl.plan] || "") : null,
+        pl.plan !== "free" && pl.paypal ? desc("Change your card or cancel in your PayPal account (Settings, Payments, Manage automatic payments). Cancelled, the plan runs to its end date, then you're back on Free.") : null,
+        pl.plan !== "free" && !pl.paypal ? desc("Given by Frog Racing until " + fmtDate(pl.endsAt) + ".") : null,
+        a.wantedPlan !== "free" && pl.plan === "free" ? desc("You asked for " + PLAN_NAME[a.wantedPlan] + " when you signed up.") : null,
+        subscribable.length ? h("div", { class: "account-subscribe" }, subscribable.map((k) => h("div", { class: "account-plan" + (a.wantedPlan === k ? " picked" : "") }, [
+          h("span", {}, [h("strong", {}, [PLAN_NAME[k]]), h("br"), h("span", { class: "element-desc" }, [PLAN_TEXT[k]])]),
+          !c.ready ? null : c.plans && c.plans[k] ? subscribeButton(k) : h("span", { class: "element-desc" }, ["Opens soon"]),
+        ]))) : null,
+        subscribable.length && ui.paypal && !c.ready ? desc("Subscribing online opens soon. Until then, Frog Racing can set your plan up: info@frogracing.us.") : null,
+      ]),
+      h("div", { class: "account-card" }, [
+        h("div", { class: "account-card-title" }, ["Logbook credits: " + a.credits]),
+        desc("One credit pays for one endorsement of your car's logbook by PassTech" + (a.creditsRequired ? "" : " (not charged yet: credits are kept for when they are)") + "."),
+        buyCredits(null),
+        creditHistory(a.creditHistory),
+      ]),
+    ];
+    (a.bodies || []).forEach((b) => out.push(h("div", { class: "account-card" }, [
+      h("div", { class: "account-card-title" }, [bodyName(b.body) + ": " + planLine(b.plan).replace(/^Free -- no end date$/, "no plan")]),
+      desc("Logbook credits: " + b.credits + ". Each endorsement by " + bodyName(b.body) + "'s scrutineers uses one" + (a.creditsRequired ? "." : " (once credits are charged).")),
+      buyCredits(b.body),
+    ])));
+    const nf = { first: nameForm.first === null ? a.firstName || "" : nameForm.first, last: nameForm.last === null ? a.lastName || "" : nameForm.last };
+    out.push(h("div", { class: "account-card" }, [
+      h("div", { class: "account-card-title" }, ["You"]),
+      h("div", { class: "field-row" }, [
+        field("First name", input({ value: nf.first, autocomplete: "given-name" }, (v) => { nameForm.first = v; nameForm.last = nf.last; })),
+        field("Last name", input({ value: nf.last, autocomplete: "family-name" }, (v) => { nameForm.last = v; nameForm.first = nameForm.first === null ? nf.first : nameForm.first; })),
+      ]),
+      desc("Email: " + a.email),
+      actions(btn("Save my name", saveName, "small secondary"), btn(ui.show.password ? "Hide" : "Change my password", () => toggle("password"), "small secondary")),
+    ]));
+    if (ui.show.password) out.push(renderSetPassword("A new password", () => toggle("password", false)));
+    if (ui.roles && ui.roles.admin) out.push(renderAdminPlans());
+    return out;
+  }
+  const plan_rank = (k) => ({ fabricator_pro: 2, pro_user: 1 })[k] || 0;
+  // Frog Racing: every paid plan by end date, who asked for one, and plans and credits by hand.
+  const grantForm = { who: "", plan: "pro_user", ends: "", credits: "", note: "" };
+  async function grantPlan(id, endsAt) {
+    const f = grantForm, who = f.who.trim();
+    const body = ui.bodies.find((b) => b.id === who.toLowerCase());
+    if (!id && !who) return say("fail", "Enter a person's email or a body's short id.");
+    if (!(endsAt || f.ends)) return say("fail", "Pick the end date.");
+    try {
+      await rpc("admin_save_subscription", { p: id ? { id, endsAt } : Object.assign(body ? { body: body.id } : { email: who, plan: f.plan }, { endsAt: f.ends + "T23:59:59Z", note: f.note }) });
+      say("pass", id ? "Plan extended to " + fmtDate(endsAt) + "." : "Plan saved."); loadAccountExtras();
+    } catch (e) { fail(e); }
+  }
+  async function grantCredits() {
+    const f = grantForm, who = f.who.trim(), n = parseInt(f.credits, 10);
+    const body = ui.bodies.find((b) => b.id === who.toLowerCase());
+    if (!who || !n) return say("fail", "Enter who, and how many credits (negative takes some back).");
+    try {
+      const bal = await rpc("admin_grant_credits", { p_email: body ? null : who, p_body: body ? body.id : null, p_count: n, p_note: f.note || null });
+      say("pass", (body ? body.name : who) + " now has " + bal + " credit" + (bal === 1 ? "" : "s") + "."); f.credits = "";
+    } catch (e) { fail(e); }
+  }
+  function renderAdminPlans() {
+    const subs = ui.adminSubs, wanted = ui.adminWanted || [];
+    const soon = Date.now() + 30 * 864e5;
+    const f = grantForm;
+    return h("div", { class: "account-card" }, [
+      h("div", { class: "account-card-title" }, ["Paid plans (Frog Racing)"]),
+      desc("Every paid plan running or ended in the last 90 days, the soonest end first. When a plan's end date passes, the account is back on Free."),
+      !subs ? desc("Loading…") : !subs.length ? desc("No paid plans yet.") : h("table", { class: "account-table" }, [
+        h("thead", {}, [h("tr", {}, ["Who", "Plan", "Ends", "Credits", ""].map((t) => h("th", {}, [t])))]),
+        h("tbody", {}, subs.map((x) => {
+          const ends = Date.parse(x.endsAt), over = ends < Date.now();
+          return h("tr", {}, [
+            h("td", {}, [x.body ? x.bodyName : [x.name, x.email].filter(Boolean).join(", ")]),
+            h("td", {}, [PLAN_NAME[x.plan] + (x.paypal ? "" : " (by hand)") + (x.status === "cancelled" ? ", cancelled" : "")]),
+            h("td", {}, [h("span", { class: "badge " + (over ? "fail" : ends < soon ? "req" : "pass") }, [(over ? "ended " : "") + fmtDate(x.endsAt)])]),
+            h("td", {}, [String(x.credits)]),
+            h("td", { class: "account-row-actions" }, [btn("+1 year", () => grantPlan(x.id, new Date(Math.max(ends, Date.now()) + 365 * 864e5).toISOString()), "small secondary")]),
+          ]);
+        })),
+      ]),
+      wanted.length ? h("div", {}, [h("div", { class: "account-card-subtitle" }, ["Asked for a paid plan, none running (" + wanted.length + ")"]),
+        h("ul", { class: "account-records" }, wanted.map((w) => h("li", {}, [[w.name, w.email].filter(Boolean).join(", ") + " -- " + PLAN_NAME[w.wantedPlan] + ", since " + fmtDate(w.since)])))]) : null,
+      h("div", { class: "account-card-subtitle" }, ["Give a plan or credits by hand"]),
+      h("div", { class: "field-row" }, [
+        field("A person's email, or a body's short id", input({ value: f.who, placeholder: "name@example.com or ara" }, (v) => { f.who = v; })),
+        field("Plan (a person's)", select([["pro_user", "Pro user"], ["fabricator_pro", "Fabricator Pro"]], f.plan, (v) => { f.plan = v; })),
+        field("Until", input({ type: "date", value: f.ends }, (v) => { f.ends = v; })),
+      ]),
+      h("div", { class: "field-row" }, [
+        field("Credits (+ or -)", input({ value: f.credits, inputmode: "numeric" }, (v) => { f.credits = v; })),
+        field("Note", input({ value: f.note, placeholder: "e.g. paid by check" }, (v) => { f.note = v; })),
+      ]),
+      actions(btn("Save the plan", () => grantPlan(null), "small"), btn("Add the credits", grantCredits, "small secondary")),
+    ]);
   }
 
   // ---- Panel ---------------------------------------------------------------
@@ -4343,7 +4676,10 @@
     } else if (ui.publicView) {
       children.push(h("h2", {}, ["Logbook"]), renderPublic(), actions(h("a", { class: "btn small secondary", href: location.pathname }, ["Close"])));
     } else if (!ui.session) {
-      children.push(h("h2", {}, ["Sign in"]), renderSignIn(), renderDevice());
+      children.push(h("h2", {}, [ui.signIn.tab === "signup" ? "Create an account" : "Sign in"]), renderSignIn(), renderDevice());
+    } else if (ui.recovery) {
+      children.push(h("h2", {}, ["Choose your password"]), desc("Signed in as " + ui.session.user.email + ". From now on you sign in with this password."),
+        renderSetPassword("Your new password", () => { ui.recovery = false; render(); }));
     } else {
       const r = ui.roles;
       children.push(h("div", { class: "account-bar" }, [
@@ -4392,6 +4728,7 @@
   sb.auth.onAuthStateChange((event, session) => {
     const was = ui.session && ui.session.user.id;
     ui.session = session;
+    if (event === "PASSWORD_RECOVERY") ui.recovery = true;
     if (!session) {
       ui.roles = null; ui.garage = []; ui.accreditations = []; ui.events = []; ui.event = null;
       // Not signed out by them, just no connection to renew the sign-in: offline, as before.
@@ -4422,5 +4759,10 @@
   const token = new URLSearchParams(location.search).get("logbook");
   if (stickerCode) loadSticker(stickerCode); else if (token) loadPublic(token);
   else if (new URLSearchParams(location.search).has("directory")) { ui.directoryView = true; render(); }
-  else render();
+  else {
+    // ?signup / ?reset (from the Rollcage tool and PassTech): that tab of the sign-in panel.
+    const q = new URLSearchParams(location.search);
+    if (q.has("signup")) ui.signIn.tab = "signup"; else if (q.has("reset")) ui.signIn.tab = "reset";
+    render();
+  }
 })();
