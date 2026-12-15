@@ -226,12 +226,16 @@
   // passwords, a forgotten password: "Forgot your password?" emails a link to set one).
   // Creating an account takes a first and last name and the plan wanted (save_my_profile, once
   // signed in); Supabase emails a link to confirm the address first.
-  const PLAN_NAME = { free: "Free", pro_user: "Pro user", fabricator_pro: "Fabricator Pro", organization: "Organization plan" };
+  const PLAN_NAME = { free: "Free", pro_user: "Pro user", fabricator_pro: "Fabricator Pro", organization: "Club Pro" };
+  const PLAN_PRICE = { pro_user: "$19 a year", fabricator_pro: "$29 a year", organization: "$99 a year" };
   const PLAN_TEXT = {
     free: "PassTech as it is today, with your gear on your devices. No end date.",
     pro_user: "PassTech's stronger tag reader, and your gear, tech sheets and rollcage library synced to the cloud, on any device.",
     fabricator_pro: "Everything in Pro user, plus your listing as a fabricator, design reviews in the Rollcage tool and online support.",
+    organization: "Club support (your rulebook in PassTech, kept current, and the stronger tag reader for your scrutineers) and unlimited annual stickers.",
   };
+  // Logbook credits are sold one at a time or in a bundle of 10 (the server's list wins).
+  const CREDIT_PACKS = { 1: 15, 10: 100 };
   const authRedirect = () => location.origin + location.pathname;
   async function passwordSignIn() {
     const f = ui.signIn, email = f.email.trim();
@@ -337,7 +341,7 @@
         h("div", { class: "account-card-subtitle" }, ["Your plan"]),
         h("div", { class: "account-plans" }, ["free", "pro_user", "fabricator_pro"].map((k) => h("label", { class: "account-plan" + (f.plan === k ? " picked" : "") }, [
           h("input", { type: "radio", name: "signup-plan", checked: f.plan === k, onchange: () => { f.plan = k; render(); } }),
-          h("span", {}, [h("strong", {}, [PLAN_NAME[k]]), k === "free" ? "" : " -- price to be announced", h("br"), h("span", { class: "element-desc" }, [PLAN_TEXT[k]])]),
+          h("span", {}, [h("strong", {}, [PLAN_NAME[k]]), k === "free" ? "" : " -- " + PLAN_PRICE[k], h("br"), h("span", { class: "element-desc" }, [PLAN_TEXT[k]])]),
         ]))),
         f.plan !== "free" ? desc("You start on Free; once your account is ready, subscribe to " + PLAN_NAME[f.plan] + " under My account.") : null,
         actions(h("button", { type: "button", class: "btn", disabled: f.busy, onclick: signUp }, [f.busy ? "Creating…" : "Create my account"])),
@@ -4476,6 +4480,7 @@
     }
   }
   const planLine = (pl) => !pl || pl.plan === "free" ? "Free -- no end date"
+    : pl.admin ? PLAN_NAME[pl.plan] + " -- system admin, no end date"
     : PLAN_NAME[pl.plan] + (pl.status === "cancelled" ? " -- cancelled, ends " : " -- renews by ") + fmtDate(pl.endsAt);
   const REASONS = { purchase: "Bought", grant: "Given by Frog Racing", plan: "With the plan", use: "Used", refund: "Refunded", adjust: "Adjusted" };
   function creditHistory(list) {
@@ -4523,12 +4528,13 @@
     }, 0);
     return box;
   }
-  function subscribeButton(plan) {
-    return paypalBox("pp-sub-" + plan, (pp, sel) => pp.Buttons({
+  // plan: a person's (pro_user, fabricator_pro), or club_pro for a body (its technical director pays).
+  function subscribeButton(plan, body) {
+    return paypalBox("pp-sub-" + plan + (body ? "-" + body : ""), (pp, sel) => pp.Buttons({
       style: { layout: "horizontal", label: "subscribe", tagline: false },
-      createSubscription: (data, actions) => actions.subscription.create({ plan_id: ui.paypal.plans[plan], custom_id: me() }),
+      createSubscription: (data, actions) => actions.subscription.create({ plan_id: ui.paypal.plans[plan], custom_id: body ? "body:" + body : me() }),
       onApprove: (data) => paypalApi({ action: "subscription", subscriptionId: data.subscriptionID })
-        .then(() => { say("pass", "Subscribed to " + PLAN_NAME[plan] + ". Thank you!"); return loadAccount(); }, fail),
+        .then(() => { say("pass", "Subscribed to " + (body ? "Club Pro for " + bodyName(body) : PLAN_NAME[plan]) + ". Thank you!"); ui.bodyAccounts = {}; return loadAccount(); }, fail),
       onError: (e) => fail(e),
     }).render(sel));
   }
@@ -4538,7 +4544,7 @@
     return paypalBox(id, (pp, sel) => pp.Buttons({
       style: { layout: "horizontal", tagline: false },
       createOrder: (data, actions) => {
-        const n = +buyForm.count, total = (ui.paypal.creditPrice * n).toFixed(2);
+        const n = +buyForm.count, total = creditPacks()[n].toFixed(2);
         return actions.order.create({ intent: "CAPTURE", purchase_units: [{
           description: n + " PassTech Pro logbook credit" + (n === 1 ? "" : "s") + (body ? " for " + bodyName(body) : ""),
           custom_id: "credits:" + (body ? "body:" + body : me()) + ":" + n,
@@ -4549,13 +4555,16 @@
       onError: (e) => fail(e),
     }).render(sel));
   }
+  const creditPacks = () => (ui.paypal && ui.paypal.creditPacks) || CREDIT_PACKS;
   function buyCredits(body) {
     const c = ui.paypal;
     if (!c) return desc("Loading…");
-    if (!c.ready || !c.creditPrice) return desc("Buying credits online opens soon. Until then, Frog Racing adds them for you: info@frogracing.us.");
+    const packs = creditPacks(), money = (v) => "$" + (v % 1 ? v.toFixed(2) : v);
+    const priceLine = Object.keys(packs).map((n) => n + (n === "1" ? " credit " : " credits ") + money(packs[n])).join(", ");
+    if (!c.ready) return desc(priceLine + ". Buying credits online opens soon. Until then, Frog Racing adds them for you: info@frogracing.us.");
+    if (!packs[buyForm.count]) buyForm.count = Object.keys(packs)[0];
     return h("div", {}, [
-      h("div", { class: "field-row" }, [field("Credits", select([["1", "1"], ["5", "5"], ["10", "10"], ["25", "25"]], buyForm.count, (v) => { buyForm.count = v; render(); })),
-        h("div", { class: "field" }, [h("label", {}, ["Price"]), h("div", { class: "account-price" }, ["$" + (c.creditPrice * +buyForm.count).toFixed(2)])])]),
+      h("div", { class: "field-row" }, [field("Credits", select(Object.keys(packs).map((n) => [n, n + (n === "1" ? " credit -- " : " credits -- ") + money(packs[n])]), buyForm.count, (v) => { buyForm.count = v; render(); }))]),
       buyCreditsButton(body),
     ]);
   }
@@ -4572,10 +4581,11 @@
         h("p", {}, [h("strong", {}, [planLine(pl)])]),
         pl.plan !== "free" ? desc(PLAN_TEXT[pl.plan] || "") : null,
         pl.plan !== "free" && pl.paypal ? desc("Change your card or cancel in your PayPal account (Settings, Payments, Manage automatic payments). Cancelled, the plan runs to its end date, then you're back on Free.") : null,
-        pl.plan !== "free" && !pl.paypal ? desc("Given by Frog Racing until " + fmtDate(pl.endsAt) + ".") : null,
+        pl.admin ? desc("System admins have every feature, with no subscription.") : null,
+        pl.plan !== "free" && !pl.paypal && !pl.admin ? desc("Given by Frog Racing until " + fmtDate(pl.endsAt) + ".") : null,
         a.wantedPlan !== "free" && pl.plan === "free" ? desc("You asked for " + PLAN_NAME[a.wantedPlan] + " when you signed up.") : null,
         subscribable.length ? h("div", { class: "account-subscribe" }, subscribable.map((k) => h("div", { class: "account-plan" + (a.wantedPlan === k ? " picked" : "") }, [
-          h("span", {}, [h("strong", {}, [PLAN_NAME[k]]), h("br"), h("span", { class: "element-desc" }, [PLAN_TEXT[k]])]),
+          h("span", {}, [h("strong", {}, [PLAN_NAME[k]]), " -- " + PLAN_PRICE[k], h("br"), h("span", { class: "element-desc" }, [PLAN_TEXT[k]])]),
           !c.ready ? null : c.plans && c.plans[k] ? subscribeButton(k) : h("span", { class: "element-desc" }, ["Opens soon"]),
         ]))) : null,
         subscribable.length && ui.paypal && !c.ready ? desc("Subscribing online opens soon. Until then, Frog Racing can set your plan up: info@frogracing.us.") : null,
@@ -4589,6 +4599,10 @@
     ];
     (a.bodies || []).forEach((b) => out.push(h("div", { class: "account-card" }, [
       h("div", { class: "account-card-title" }, [bodyName(b.body) + ": " + planLine(b.plan).replace(/^Free -- no end date$/, "no plan")]),
+      b.plan.plan === "free" ? h("div", { class: "account-plan" }, [
+        h("span", {}, [h("strong", {}, ["Club Pro"]), " -- " + PLAN_PRICE.organization, h("br"), h("span", { class: "element-desc" }, [PLAN_TEXT.organization])]),
+        c.ready && c.plans && c.plans.club_pro ? subscribeButton("club_pro", b.body) : h("span", { class: "element-desc" }, ["Opens soon: info@frogracing.us"]),
+      ]) : null,
       desc("Logbook credits: " + b.credits + ". Each endorsement by " + bodyName(b.body) + "'s scrutineers uses one" + (a.creditsRequired ? "." : " (once credits are charged).")),
       buyCredits(b.body),
     ])));
@@ -4606,7 +4620,7 @@
     if (ui.roles && ui.roles.admin) out.push(renderAdminPlans());
     return out;
   }
-  const plan_rank = (k) => ({ fabricator_pro: 2, pro_user: 1 })[k] || 0;
+  const plan_rank = (k) => ({ organization: 3, fabricator_pro: 2, pro_user: 1 })[k] || 0;
   // Frog Racing: every paid plan by end date, who asked for one, and plans and credits by hand.
   const grantForm = { who: "", plan: "pro_user", ends: "", credits: "", note: "" };
   async function grantPlan(id, endsAt) {

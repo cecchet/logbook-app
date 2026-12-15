@@ -10,9 +10,15 @@ The cars' **digital logbooks** are here too (see Digital logbooks): passing a ca
 
 ### Signing in
 
-There's no password. Enter your email address and press **Email me a sign-in link**; open the link in that email on the same device, or type the code it contains. You stay signed in on that device until you sign out.
+Sign in with your Frog Racing account: your email and password. It's the same account on PassTech Pro, the Digital logbooks site, PassTech and the Rollcage assessment tool's design reviews. You stay signed in on that device until you sign out.
 
 ![The sign-in screen.](02-signin.png)
+
+**Create an account** if you don't have one: your first and last name, your email, a password (at least 8 characters) and the plan you want (see My account). We email you a link to confirm your address; open it, then sign in with your password. A paid plan you pick here starts once it's paid; until then your account is on Free.
+
+![Creating an account.](03-signup.png)
+
+**Forgot your password?** emails you a link: open it on the same device and choose a new password. An account made before passwords existed has none yet: use **Forgot your password?** once to set one. **Email me a sign-in code** still works for an existing account, if you'd rather not type your password: open the link in that email or type its code.
 
 Anyone can sign in to prepare or open a car's digital logbook. Everything else is for people with a scrutineer accreditation: ask your sanctioning body's technical director to add you (see Sanctioning bodies, scrutineers and tech sheets).
 
@@ -27,10 +33,26 @@ Once signed in, the home screen shows one card per mode you can use, numbered li
 | Digital logbooks | everyone | creating a car's logbook, and the logbook library |
 | Event admin | technical directors | creating events, their staff, tech sheets and competitors |
 | Sanctioning bodies, scrutineers and tech sheets | technical directors, and scrutineers allowed to manage scrutineers | the body's disciplines, scrutineers, licenses, permissions and tech sheets |
+| My account | everyone | your plan, logbook credits, name and password (see My account) |
 
 The bar at the top shows who you're signed in as and your accreditations (for example "Demo Rally Club technical director"). If your license has expired, a warning says so: ask your technical director to renew it. At the top of each mode, a navigation trail shows where you are -- for example **Home › Sanctioning bodies › DRC › Tech sheets › Demo Rally Club Rally Tech Sheet** -- and each part of it but the last takes you back to that page (**Home** brings you back here). **User manual** in the header opens this manual.
 
 ![The home screen of a technical director.](01-home.png)
+
+### My account
+
+**My account** (on the home screen) is the same on PassTech Pro and the Digital logbooks site:
+
+- **Your plan**: Free (it never ends), Pro user ($19 a year) or Fabricator Pro ($29 a year, everything in Pro user and more), with the date a paid plan renews or ends. A plan that's cancelled or not renewed runs until its end date, then your account is back on Free by itself. **Subscribe** pays for a plan with PayPal; change your card or cancel in your PayPal account. Until subscribing online opens, Frog Racing sets your plan up: email info@frogracing.us.
+- **Logbook credits**: one credit pays for a digital logbook endorsement. The page shows your balance and its history: each purchase, credit given to you, and the logbook each credit paid for. **Buy** gets one credit for $15, or a bundle of 10 for $100, with PayPal (until that opens, Frog Racing adds them for you). Endorsements aren't charged yet: credits are kept for when they are.
+- **Your organization**, for technical directors: your sanctioning body's plan and its own logbook credits, used for the endorsements its scrutineers make. **Club Pro** ($99 a year) gives the body club support -- its rulebook in PassTech, kept current, and the stronger tag reader for its scrutineers -- and unlimited annual stickers; the technical director subscribes to it here.
+- **You**: your name, and **Change password**.
+
+![My account.](04-account.png)
+
+For a PassTech endorsement, the credit comes from the car owner's account; for another body's endorsement, from that body's credits.
+
+**Administrators** also see every paid plan, soonest end first, with those ending within 30 days flagged and **+1 year** to extend one; the people who asked for a paid plan when they signed up but don't have one; and a form to give someone (or a sanctioning body) a plan with its end date, or logbook credits.
 
 ### Installing it on your phone
 
@@ -342,7 +364,9 @@ Questions, problems or ideas: email info@frogracing.us. If something doesn't loo
 
 ### Frequently asked questions
 
-**I don't get the sign-in email.** Check your spam folder, and that you typed the address your technical director registered. You can also type the code from the email instead of opening its link.
+**I don't have a password.** Accounts made before passwords existed don't have one: press **Forgot your password?** on the sign-in screen and choose one from the link it emails you.
+
+**I don't get the email (confirmation, password reset or sign-in code).** Check your spam folder, and that you typed the address your technical director registered. For a sign-in code, you can type the code from the email instead of opening its link.
 
 **I can't press Finish: Passed.** Either scrutineering for the event hasn't opened yet (save the sheet and finish it then), the event is over, the sheet is already signed, or your accreditation doesn't have the Sign off tech sheets permission.
 

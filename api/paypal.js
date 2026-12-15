@@ -2,8 +2,8 @@
 // store uses) -- see supabase/migrations/20261215000000_plans_credits.sql.
 //
 //   GET  /api/paypal                         -> what the page needs to show PayPal's buttons:
-//        { ready, clientId, env, plans: { pro_user, fabricator_pro } (PayPal plan ids or null),
-//          creditPrice, currency } -- ready: false until the environment below is set.
+//        { ready, clientId, env, plans: { pro_user, fabricator_pro, club_pro } (PayPal plan ids or null),
+//          creditPacks, currency } -- ready: false until the environment below is set.
 //   POST /api/paypal { action: "credits", orderId }       (signed in: Authorization: Bearer <token>)
 //        A credit purchase the page's PayPal button captured: checked with PayPal (completed, the
 //        price right, made out to this account or body), then recorded once.
@@ -19,9 +19,9 @@
 // Vercel environment variables:
 //   PAYPAL_CLIENT_ID, PAYPAL_SECRET   the REST app's (developer.paypal.com); never in the page
 //   PAYPAL_ENV                        "live" (default) or "sandbox"
-//   PAYPAL_PLAN_PRO_USER, PAYPAL_PLAN_FABRICATOR_PRO   the subscription plans' ids (P-...)
+//   PAYPAL_PLAN_PRO_USER, PAYPAL_PLAN_FABRICATOR_PRO, PAYPAL_PLAN_CLUB_PRO   the yearly subscription
+//                                     plans' ids (P-...): $19, $29 and $99 a year
 //   PAYPAL_WEBHOOK_ID                 the webhook's id (PayPal's dashboard), for checking events
-//   CREDIT_PRICE                      one logbook credit, in USD (e.g. "15")
 //   PAYMENT_SECRET                    the same value as app_settings.payment_secret in the database
 //   GRACE_DAYS                        optional, default 3: days a plan runs past a missed renewal
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://opltqtjxrzlgucrgznft.supabase.co";
@@ -30,7 +30,10 @@ const PAYPAL_API = process.env.PAYPAL_ENV === "sandbox" ? "https://api-m.sandbox
 const ORIGINS = ["https://passtechpro.frogracing.us", "https://scrutineering.frogracing.us", "https://logbook.frogracing.us", "https://passtech.frogracing.us",
   "https://rollcage.frogracing.us", "http://localhost:5002", "http://localhost:5003", "http://localhost:5004"];
 const GRACE_DAYS = +(process.env.GRACE_DAYS || 3);
-const PLANS = () => ({ pro_user: process.env.PAYPAL_PLAN_PRO_USER || null, fabricator_pro: process.env.PAYPAL_PLAN_FABRICATOR_PRO || null });
+const PLANS = () => ({ pro_user: process.env.PAYPAL_PLAN_PRO_USER || null, fabricator_pro: process.env.PAYPAL_PLAN_FABRICATOR_PRO || null,
+  club_pro: process.env.PAYPAL_PLAN_CLUB_PRO || null });
+// Logbook credits: how many, and their price in USD.
+const CREDIT_PACKS = { 1: 15, 10: 100 };
 const planFor = (paypalPlanId) => Object.entries(PLANS()).find(([, id]) => id && id === paypalPlanId)?.[0] || null;
 const ready = () => !!(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_SECRET && process.env.PAYMENT_SECRET);
 
@@ -84,12 +87,19 @@ async function credits(auth, orderId) {
   const count = +countText;
   if (forEmail && forEmail.toLowerCase() !== email) throw new Error("this purchase is for another account");
   if (body) await rpc("body_account", { p_body: body }, auth); // only its technical director (or Frog Racing) buys a body's
-  const price = +(process.env.CREDIT_PRICE || 0);
+  const price = CREDIT_PACKS[count];
   const paid = +capture.amount.value;
-  if (!(price > 0) || capture.amount.currency_code !== "USD" || Math.abs(paid - price * count) > 0.005) throw new Error("the amount paid doesn't match the price");
+  if (!price || capture.amount.currency_code !== "USD" || Math.abs(paid - price) > 0.005) throw new Error("the amount paid doesn't match the price");
   return rpc("record_credit_purchase", { p_secret: process.env.PAYMENT_SECRET, p: {
     ref: capture.id, email: body ? null : email, body: body || null, count, amount: paid, currency: "USD",
     details: { orderId, payer: order.payer && order.payer.email_address, by: email } } });
+}
+
+// Who a subscription is for, from its custom_id: "body:<id>" (Club Pro) or a person's email.
+function subscriber(sub) {
+  const id = (sub.custom_id || "").trim().toLowerCase();
+  const m = /^body:([a-z0-9_-]+)$/.exec(id);
+  return m ? { email: null, body: m[1] } : { email: id || null, body: null };
 }
 
 async function subscription(auth, subscriptionId) {
@@ -97,9 +107,11 @@ async function subscription(auth, subscriptionId) {
   const sub = await paypal("/v1/billing/subscriptions/" + encodeURIComponent(subscriptionId));
   const plan = planFor(sub.plan_id);
   if (!plan) throw new Error("not a PassTech Pro plan");
-  if ((sub.custom_id || "").toLowerCase() !== email) throw new Error("this subscription is for another account");
+  const who = subscriber(sub);
+  if (plan === "club_pro" ? !who.body : who.email !== email) throw new Error("this subscription is for another account");
+  if (who.body) await rpc("body_account", { p_body: who.body }, auth); // only its technical director (or Frog Racing)
   if (!["ACTIVE", "APPROVED"].includes(sub.status)) throw new Error("this subscription isn't active (" + sub.status + ")");
-  return rpc("record_subscription", { p_secret: process.env.PAYMENT_SECRET, p: { subscriptionId, email, plan, status: "active", endsAt: endsFrom(sub) } });
+  return rpc("record_subscription", { p_secret: process.env.PAYMENT_SECRET, p: { subscriptionId, ...who, plan, status: "active", endsAt: endsFrom(sub) } });
 }
 
 // PayPal's notifications: checked with PayPal, then the subscription brought in step.
@@ -120,7 +132,7 @@ async function webhook(req, event) {
   if (!plan) return { ignored: "not a PassTech Pro plan" };
   const ended = ["CANCELLED", "SUSPENDED", "EXPIRED"].includes(sub.status);
   return rpc("record_subscription", { p_secret: process.env.PAYMENT_SECRET, p: {
-    subscriptionId: subId, email: (sub.custom_id || "").toLowerCase() || null, plan,
+    subscriptionId: subId, ...subscriber(sub), plan,
     status: ended ? "cancelled" : "active",
     // Cancelled: it runs to the end of what was paid; expired: it ends now.
     endsAt: sub.status === "EXPIRED" ? new Date().toISOString() : ended ? null : endsFrom(sub),
@@ -138,7 +150,7 @@ module.exports = async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method === "GET") {
     return res.status(200).json({ ready: ready(), clientId: process.env.PAYPAL_CLIENT_ID || null, env: process.env.PAYPAL_ENV === "sandbox" ? "sandbox" : "live",
-      plans: PLANS(), creditPrice: +(process.env.CREDIT_PRICE || 0) || null, currency: "USD" });
+      plans: PLANS(), creditPacks: CREDIT_PACKS, currency: "USD" });
   }
   if (req.method !== "POST") return res.status(405).json({ error: "GET or POST" });
   if (!ready()) return res.status(503).json({ error: "Payments aren't set up yet" });

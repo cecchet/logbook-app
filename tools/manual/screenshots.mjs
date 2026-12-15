@@ -152,6 +152,14 @@ export default async function (a) {
   await a.go("http://localhost:5002/?site=scrutineering&demo=signedout");
   await a.sleep(1500);
   await a.shot("02-signin");
+  await a.eval(`${click("/^Create an account$/", PANEL)}`);
+  await a.shot("03-signup", PANEL, 8, 900);
+
+  // ---- My account (an administrator's, to show the paid-plans list) ----
+  await a.go("http://localhost:5002/?site=scrutineering&demo=admin");
+  await a.sleep(1500);
+  await a.eval(`[...document.querySelectorAll('.account-modes [role=button], .account-modes button')].find(b => /My account/.test(b.textContent)).click(); ${wait(1500)} window.scrollTo(0, 0);`);
+  await a.shot("04-account", PANEL, 8, 2400);
 }
 
 // A clip from the top of one element to the bottom of another: an invisible box marking it.

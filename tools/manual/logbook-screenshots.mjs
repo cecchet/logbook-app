@@ -29,7 +29,7 @@ export default async function (a) {
   await a.eval(`${click("/^Start from a cage template$/", PANEL)} ${wait(1800)}`);
   await a.shot("L11-templates", "#library-dialog", 8, 900);
   await a.eval(`[...document.querySelectorAll('.load-dialog-card')].find(c => /FIA Article 253/.test(c.textContent)).click(); ${wait(500)}
-    ${click("/^Start from template$/")} ${wait(3500)} window.scrollTo(0, 0);`);
+    ${click("/^Load this template$/")} ${wait(3500)} window.scrollTo(0, 0);`);
   await a.eval(mark(card("/^Ready to issue/"), "shot-ready"));
   await a.shot("L12-ready", "#shot-ready");
 
@@ -89,6 +89,14 @@ export default async function (a) {
   await a.go(SITE + "&demo=signedout");
   await a.sleep(1500);
   await a.shot("L02-signin");
+  await a.eval(`${click("/^Create an account$/", PANEL)}`);
+  await a.shot("L03-signup", PANEL, 8, 900);
+
+  // ---- My account (an administrator's, to show the paid-plans list) ----
+  await a.go(SITE + "&demo=admin");
+  await a.sleep(1500);
+  await a.eval(`[...document.querySelectorAll('.account-modes [role=button], .account-modes button')].find(b => /My account/.test(b.textContent)).click(); ${wait(1500)} window.scrollTo(0, 0);`);
+  await a.shot("L04-account", PANEL, 8, 2400);
 }
 
 // A clip from the top of one element to the bottom of another: an invisible box marking it.
