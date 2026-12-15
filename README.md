@@ -24,15 +24,16 @@ The same deployment serves two addresses, and the address picks the site
 
 - **logbook.frogracing.us** — Digital logbooks: create a new logbook, the
   logbook library, sanctioning bodies.
-- **scrutineering.frogracing.us** — Scrutineering: each car's tech sheet at
-  an event, event admin (events, staff, tech sheets, competitors and the
-  MotorsportReg import), sanctioning bodies.
+- **passtechpro.frogracing.us** — PassTech Pro (formerly Scrutineering, at
+  scrutineering.frogracing.us, which still opens it; internally the site is
+  still "scrutineering"): each car's tech sheet at an event, event admin
+  (events, staff, tech sheets, competitors and the MotorsportReg import),
+  annual stickers, logbooks, sanctioning bodies.
 
 Both share the accounts, scrutineer accreditations and data (one Supabase
-project); each home links to the other site. To add the second address, add
-`scrutineering.frogracing.us` as a domain of this Vercel project (and its DNS
-record), and in Supabase add it under Authentication → URL Configuration →
-Redirect URLs. Locally, `?site=scrutineering` (or `?site=logbook`) picks the
+project); each home links to the other site. Each address is a domain of this
+Vercel project (with its DNS record at Namecheap) and is listed in Supabase
+under Authentication → URL Configuration → Redirect URLs. Locally, `?site=scrutineering` (or `?site=logbook`) picks the
 site for that browser tab.
 
 ## How it's built

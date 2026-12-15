@@ -18,7 +18,7 @@
   const app = window.RollcageApp;
   if (!cfg || !holder || !window.supabase) return;
   // A weak connection (an event's paddock) mustn't hang a call for minutes: past the timeout it
-  // fails like no connection, and the Scrutineering site works offline (see Working offline).
+  // fails like no connection, and the PassTech Pro site works offline (see Working offline).
   const timedFetch = (url, opts) => {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), /\/storage\//.test(String(url)) ? 90000 : 20000);
@@ -4123,7 +4123,7 @@
   // ---- Home: the modes ------------------------------------------------------
   // Like PassTech's landing page: one card per mode the person can use.
   // Two sites from this app (config.js, window.APP_SITE): Digital logbooks
-  // (create, the library) and Scrutineering (scrutineering at an event, event
+  // (create, the library) and PassTech Pro (scrutineering at an event, event
   // admin). Both manage the sanctioning bodies and their scrutineers.
   const SITE = window.APP_SITE === "scrutineering" ? "scrutineering" : "logbook";
   const MODES = {
@@ -4131,7 +4131,7 @@
     library: { title: "Logbook library", text: "Logbooks on this device and online: search, open, download, sync, delete." },
     event: { title: "Scrutineering", text: "At an event: each car's tech sheet, its inspection and sign-off, and what's left to inspect." },
     events: { title: "Event admin", text: "Organize events: create them, their staff and tech sheets, and their competitors (MotorsportReg import)." },
-    // The Scrutineering site's way to the two above: its own page with their cards.
+    // The PassTech Pro site's way to the two above: its own page with their cards.
     directory: { title: "Fabricators and scrutineers", text: "Find a roll cage fabricator or a scrutineer near you. Fabricators list themselves here." },
     requests: { title: "Logbook requests", text: "Roll cage designs sent to you from the Rollcage assessment tool for a logbook: open one, inspect the car, and issue its logbook." },
     logbooks: { title: "Digital logbooks", text: "A car's logbook: create a new one, or open one from the logbook library -- on this device and online." },
@@ -4140,9 +4140,9 @@
   };
   // The other site's address (locally: this page with ?site=).
   function otherSite() {
-    // (passtechpro.frogracing.us is the Scrutineering site's new address.)
     const other = SITE === "logbook" ? "scrutineering" : "logbook";
-    if (/^(logbook|scrutineering|passtechpro)\./.test(location.hostname)) return location.protocol + "//" + location.hostname.replace(/^(logbook|scrutineering|passtechpro)\./, other + ".") + "/";
+    // (PassTech Pro, internally "scrutineering", is at passtechpro.frogracing.us.)
+    if (/^(logbook|scrutineering|passtechpro)\./.test(location.hostname)) return location.protocol + "//" + location.hostname.replace(/^(logbook|scrutineering|passtechpro)\./, (other === "logbook" ? "logbook" : "passtechpro") + ".") + "/";
     return location.pathname + "?site=" + other;
   }
 
@@ -4185,8 +4185,8 @@
   }
   function renderHome() {
     const staff = ui.roles && ui.roles.accreditations.length > 0;
-    // Scrutineers on the Digital logbooks site: everything is on the Scrutineering site too.
-    const link = SITE === "logbook" && staff ? ["Scrutineering, event admin and logbooks are all on the Scrutineering site", "Open Scrutineering"] : null;
+    // Scrutineers on the Digital logbooks site: everything is on PassTech Pro too.
+    const link = SITE === "logbook" && staff ? ["Scrutineering, event admin and logbooks are all on PassTech Pro", "Open PassTech Pro"] : null;
     return [
       modeCards(availableModes()),
       link ? h("p", { class: "account-other-site" }, [link[0] + " -- ", h("a", { href: otherSite() }, [link[1] + " →"])]) : null,
@@ -4358,7 +4358,7 @@
       ]));
       if (r) {
         (r.expired || []).forEach((x) => children.push(h("p", { class: "verdict warn" }, ["Your " + x.bodyName + " license expired on " + fmtDate(x.licenseExpires) + ": ask your technical director to renew it."])));
-        // (On the Scrutineering site, creating and the library sit under Digital logbooks.)
+        // (On PassTech Pro, creating and the library sit under Digital logbooks.)
         const modes = availableModes();
         if (!modes.concat(modes.includes("logbooks") ? ["create", "library"].concat(canAnywhere("issue_logbooks") ? ["requests"] : []) : []).includes(ui.mode)) ui.mode = "home";
         const home = ui.mode === "home" || !app;

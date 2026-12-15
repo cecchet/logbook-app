@@ -19,7 +19,7 @@ window.APP_CONFIG = {
   swUrl: "/sw.js",
   apiUrl: "/api/analyze-cage",
   tourSeenKey: "logbook-app-tour-seen",
-  // Its own user manual (tools/manual builds it; the Scrutineering site has its own, below).
+  // Its own user manual (tools/manual builds it; the PassTech Pro site has its own, below).
   manualUrl: "/logbook-user-manual.html",
   pdfTitle: "Digital Logbook",
   // Open on the account panel (account.js), not the library: the logbook
@@ -30,9 +30,11 @@ window.APP_CONFIG = {
 };
 
 // Two sites from this one app, by address: logbook.frogracing.us (logbooks:
-// create, the library) and scrutineering.frogracing.us, now passtechpro.frogracing.us (scrutineering, event
-// admin); both manage the sanctioning bodies and their scrutineers. Locally,
-// ?site=scrutineering (or ?site=logbook) picks one, for this browser tab.
+// create, the library) and PassTech Pro, passtechpro.frogracing.us (scrutineering,
+// event admin; formerly scrutineering.frogracing.us, which still opens it); both
+// manage the sanctioning bodies and their scrutineers. Internally that site is
+// still "scrutineering". Locally, ?site=scrutineering (or ?site=logbook) picks
+// one, for this browser tab.
 window.APP_SITE = (function () {
   let site = new URLSearchParams(location.search).get("site");
   try {
@@ -44,24 +46,24 @@ window.APP_SITE = (function () {
 })();
 if (window.APP_SITE === "scrutineering") {
   // Its own user manual (tools/manual builds it).
-  Object.assign(window.APP_CONFIG, { appName: "Scrutineering", tourSeenKey: "scrutineering-app-tour-seen", manualUrl: "/scrutineering-user-manual.html" });
+  Object.assign(window.APP_CONFIG, { appName: "PassTech Pro", tourSeenKey: "scrutineering-app-tour-seen", manualUrl: "/scrutineering-user-manual.html" });
   // The page's own name: its title, header, home-screen name and install manifest.
   document.addEventListener("DOMContentLoaded", () => {
-    document.title = "Scrutineering";
+    document.title = "PassTech Pro";
     const h1 = document.querySelector("header h1, h1");
     const text = h1 && [...h1.childNodes].find((n) => n.nodeType === 3 && /Digital logbooks/.test(n.textContent));
-    if (text) text.textContent = text.textContent.replace("Digital logbooks", "Scrutineering");
+    if (text) text.textContent = text.textContent.replace("Digital logbooks", "PassTech Pro");
     const apple = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-    if (apple) apple.setAttribute("content", "Scrutineering");
+    if (apple) apple.setAttribute("content", "PassTech Pro");
     const manifest = document.querySelector('link[rel="manifest"]');
-    if (manifest) manifest.setAttribute("href", "/manifest-scrutineering.webmanifest?v=1");
-    // Its logo: PassTech's "Check my gear" frog (icons/scrutineering-*).
+    if (manifest) manifest.setAttribute("href", "/manifest-scrutineering.webmanifest?v=2");
+    // Its logo: the PassTech Pro frog (icons/passtechpro-*).
     const logo = h1 && h1.querySelector("img.app-logo");
-    if (logo) logo.setAttribute("src", "/icons/scrutineering-icon-192.png?v=1");
+    if (logo) logo.setAttribute("src", "/icons/passtechpro-icon-192.png?v=1");
     document.querySelectorAll('link[rel="icon"]').forEach((l) =>
-      l.setAttribute("href", l.getAttribute("sizes") === "32x32" ? "/icons/scrutineering-favicon-32.png?v=1" : "/icons/scrutineering-icon-192.png?v=1"));
+      l.setAttribute("href", l.getAttribute("sizes") === "32x32" ? "/icons/passtechpro-favicon-32.png?v=1" : "/icons/passtechpro-icon-192.png?v=1"));
     const touch = document.querySelector('link[rel="apple-touch-icon"]');
-    if (touch) touch.setAttribute("href", "/icons/scrutineering-apple-touch-icon.png?v=1");
+    if (touch) touch.setAttribute("href", "/icons/passtechpro-apple-touch-icon.png?v=1");
     // The roll cage app's own header links (its tutorial video and tour) aren't this site's.
     ["tutorialVideoLink", "appTourLink"].forEach((id) => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
   });

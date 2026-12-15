@@ -1,8 +1,8 @@
-# Scrutineering
+# PassTech Pro
 
 ## Getting started
 
-Scrutineering (scrutineering.frogracing.us) is where scrutineers, chief scrutineers and technical directors run tech inspection: each car's tech sheet at an event, its sign-off and its tech stickers, the season's annual safety stickers, the cars' digital logbooks, the events themselves, and each sanctioning body's scrutineers and tech sheets.
+PassTech Pro (passtechpro.frogracing.us, formerly the Scrutineering site at scrutineering.frogracing.us) is Frog Racing's digital scrutineering site, where scrutineers, chief scrutineers and technical directors run tech inspection: each car's tech sheet at an event, its sign-off and its tech stickers, the season's annual safety stickers, the cars' digital logbooks, the events themselves, and each sanctioning body's scrutineers and tech sheets.
 
 It works hand in hand with **PassTech** (passtech.frogracing.us), the competitors' side: they keep their gear in My gear, pre-fill their car's tech sheet with it (with photos) and submit it to the event, and apply for annual stickers. What they submit shows up here, ready to check.
 

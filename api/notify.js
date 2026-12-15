@@ -25,10 +25,11 @@ const FROM = process.env.NOTIFY_FROM || "Frog Racing Digital Logbooks <logbook@f
 const APP_URL = (process.env.APP_URL || "https://logbook.frogracing.us").replace(/\/+$/, "");
 // Where design reviews happen, and where logbook requests are issued.
 const ROLLCAGE_URL = (process.env.ROLLCAGE_URL || "https://rollcage.frogracing.us").replace(/\/+$/, "");
-const SCRUTINEERING_URL = (process.env.SCRUTINEERING_URL || "https://scrutineering.frogracing.us").replace(/\/+$/, "");
+// PassTech Pro (formerly the Scrutineering site, scrutineering.frogracing.us, which still opens it).
+const PASSTECH_PRO_URL = (process.env.PASSTECH_PRO_URL || "https://passtechpro.frogracing.us").replace(/\/+$/, "");
 const DESIGN_FROM = process.env.DESIGN_NOTIFY_FROM || "Frog Racing Rollcage <logbook@frogracing.us>";
 // The pages that may call this from a browser.
-const ORIGINS = [ROLLCAGE_URL, SCRUTINEERING_URL, APP_URL, "http://localhost:5003", "http://localhost:5002"];
+const ORIGINS = [ROLLCAGE_URL, PASSTECH_PRO_URL, "https://scrutineering.frogracing.us", APP_URL, "http://localhost:5003", "http://localhost:5002"];
 
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -84,11 +85,11 @@ const DESIGN_TEMPLATES = {
       n.ownerEmail + " asks you to issue the digital logbook for their roll cage design \u201c" + n.title + "\u201d" + (n.scope ? " (" + n.scope + ")" : "") + ".",
       n.message ? "Their message: \u201c" + n.message + "\u201d" : null,
       n.keepHistory ? "They'd like the logbook to keep the design's history (" + n.versions + " version" + (n.versions === 1 ? "" : "s") + " and its reviews)." : null,
-      "Sign in to Scrutineering with this email address (" + n.to + "), open Digital logbooks, then Logbook requests: open the design, inspect the car, and issue its logbook.",
-      { text: SCRUTINEERING_URL, href: SCRUTINEERING_URL + "/" },
+      "Sign in to PassTech Pro with this email address (" + n.to + "), open Digital logbooks, then Logbook requests: open the design, inspect the car, and issue its logbook.",
+      { text: PASSTECH_PRO_URL, href: PASSTECH_PRO_URL + "/" },
       "You can contact them at " + n.ownerEmail + ".",
     ].filter(Boolean),
-    why: "This email was sent because you're listed as a scrutineer who issues logbooks.", site: "Frog Racing Scrutineering, " + SCRUTINEERING_URL,
+    why: "This email was sent because you're listed as a scrutineer who issues logbooks.", site: "Frog Racing PassTech Pro, " + PASSTECH_PRO_URL,
   } : {
     subject: "Roll cage design to review: " + n.title,
     lines: ["Hello " + n.reviewerName + ",",

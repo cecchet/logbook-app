@@ -16,8 +16,8 @@ const [mdFile, outFile] = process.argv.slice(2, 4).map((p) => resolve(p));
 // Which site's manual (the third argument): scrutineering (the default) or logbook.
 const SITES = {
   scrutineering: {
-    name: "Scrutineering", icon: "scrutineering-icon-192.png", host: "scrutineering.frogracing.us",
-    description: "How to use Frog Racing's Scrutineering site: tech sheets and sign-off at an event, tech stickers, annual safety stickers, event admin, and a sanctioning body's scrutineers and tech sheets.",
+    name: "PassTech Pro", icon: "passtechpro-icon-192.png", host: "passtechpro.frogracing.us",
+    description: "How to use PassTech Pro, Frog Racing's digital scrutineering site: tech sheets and sign-off at an event, tech stickers, annual safety stickers, event admin, and a sanctioning body's scrutineers and tech sheets.",
     note: "<b>For scrutineers, chief scrutineers and technical directors.</b> The screenshots show a made-up club, the Demo Rally Club, and its event; what you see depends on your role and permissions. Competitors use PassTech to pre-fill their tech sheets and apply for stickers.",
   },
   logbook: {

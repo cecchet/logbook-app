@@ -7,7 +7,7 @@ Digital logbooks (logbook.frogracing.us) keeps a car's rollcage logbook online. 
 It works hand in hand with two other Frog Racing tools:
 
 - **The Rollcage assessment tool** (rollcage.frogracing.us): owners and builders describe a cage there and export it to a file, which you import here to start its logbook. Parts 2 to 6 of a logbook are the same as in that tool: see its [user manual](https://cecchet.github.io/rollcage-app/rollcage-user-manual.html).
-- **Scrutineering** (scrutineering.frogracing.us): tech inspection at events. Passing a car that has a digital logbook records the inspection in its log.
+- **PassTech Pro** (passtechpro.frogracing.us, formerly the Scrutineering site): tech inspection at events. Passing a car that has a digital logbook records the inspection in its log.
 
 ### Signing in
 
@@ -23,11 +23,11 @@ Who can do what depends on your email:
 |---|---|
 | Car owners | prepare their car's logbook for the scrutineer, see their cars in My garage, share a car's public link |
 | Scrutineers | issue logbooks, find any logbook online, print its QR sticker, upload changes made to a cage |
-| Technical directors | all of the above, and manage their sanctioning body's scrutineers (see the Scrutineering site's manual) |
+| Technical directors | all of the above, and manage their sanctioning body's scrutineers (see PassTech Pro's manual) |
 
 ### The home screen
 
-Once signed in, the home screen shows one card per mode: **Create a new logbook**, **Logbook library**, and for technical directors **Sanctioning bodies, scrutineers and tech sheets**. The bar at the top shows who you're signed in as and your accreditations. At the top of each mode, a navigation trail shows where you are -- for example **Home › Logbook library ›** and the name of the logbook open below -- and each part of it but the last takes you back to that page (**Home** brings you back here). Event scrutineering and event admin are on the Scrutineering site; the link under the cards opens it.
+Once signed in, the home screen shows one card per mode: **Create a new logbook**, **Logbook library**, and for technical directors **Sanctioning bodies, scrutineers and tech sheets**. The bar at the top shows who you're signed in as and your accreditations. At the top of each mode, a navigation trail shows where you are -- for example **Home › Logbook library ›** and the name of the logbook open below -- and each part of it but the last takes you back to that page (**Home** brings you back here). Event scrutineering and event admin are on PassTech Pro; the link under the cards opens it.
 
 ![The home screen of a technical director.](L01-home.png)
 
@@ -94,7 +94,7 @@ After that, the panel shows **Issued as** with its number. Changes made to the c
 
 Part 7 — Log is the car's logbook pages: every entry, newest first.
 
-- **Events**: each event the car entered, with its tech inspection result, the scrutineers, notes and photos. Inspections recorded on the Scrutineering site appear here on their own when the logbook is refreshed. If the rollcage was damaged, tick it, add photos and mark the damaged parts on the 3D model: they show in red, on the cage's own bars.
+- **Events**: each event the car entered, with its tech inspection result, the scrutineers, notes and photos. Inspections recorded on PassTech Pro appear here on their own when the logbook is refreshed. If the rollcage was damaged, tick it, add photos and mark the damaged parts on the 3D model: they show in red, on the cage's own bars.
 - **Repairs**: what was repaired, when and by whom, notes, photos, the repaired parts marked on the 3D model (in green), and the scrutineer who checked the work.
 - **Cage updates**: an added bar or a changed design, recorded the same way. Update the design in Parts 2 to 6 to match, so the logbook shows the cage as it is now.
 

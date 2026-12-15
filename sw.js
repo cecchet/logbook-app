@@ -5,7 +5,7 @@
 // cached copies serve instead and an uncached navigation falls back to the
 // cached page. The libraries come from cdnjs (three.js, jsPDF, the QR code
 // generator) and jsDelivr (the Supabase client, the QR code reader), cached
-// too -- without them the Scrutineering site can't start offline.
+// too -- without them the PassTech Pro site can't start offline.
 // /api/ (AI photo analysis) is never cached.
 
 const CACHE_NAME = "logbook-v1";

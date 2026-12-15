@@ -1,4 +1,4 @@
-// The Scrutineering site's offline copy, in this browser's IndexedDB: what a
+// The PassTech Pro site's offline copy, in this browser's IndexedDB: what a
 // scrutineer downloads for an event (its cars and tech sheets, the stickers
 // valid there, copies of their photos), what they change while offline
 // (waiting to sync) and their reserved sticker codes. account.js decides what
