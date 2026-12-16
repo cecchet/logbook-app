@@ -15,7 +15,7 @@ Sign in with your Frog Racing account: your email and password. It's the same ac
 
 ![The sign-in screen.](L02-signin.png)
 
-**Create an account** (or **Create one**, and the *Create one* links in PassTech and the Rollcage tool) opens the plans side by side -- Free, Pro user ($9.99 a year), Fabricator Pro ($29.99 a year) and Club Pro ($99.99 a year, for clubs) -- with what each includes. **Choose** one, then enter your first and last name, your email and a password (at least 8 characters). We email you a link to confirm your address; open it, then sign in with your password. Your account starts on Free: a paid plan starts once it's paid (see My account), and Club Pro once Frog Racing has set your club up with you.
+**Create an account** (or **Create one**, and the *Create one* links in PassTech and the Rollcage tool) opens the plans side by side -- Free, Pro user ($9.99 a year), Fabricator Pro ($29.99 a year) and Club Pro ($99.99 a year, for clubs) -- with what each includes. **Choose** one, then enter your first and last name, your email and a password (at least 8 characters). We email you a code (and a link) to confirm your address: type the code on the page that opens, or open the link. Lost the email? **Send it again**. Picked Pro user or Fabricator Pro? Right after you confirm your email, **Finish creating your account** asks you to pay for it with PayPal (or **Stay on Free for now**). Club Pro starts once Frog Racing has set your club up with you.
 
 ![Creating an account.](L03-signup.png)
 
@@ -27,13 +27,13 @@ Who can do what depends on your email:
 
 | Who | What they can do |
 |---|---|
-| Car owners | prepare their car's logbook for the scrutineer, see their cars in My garage, share a car's public link |
+| Car owners | see their cars in My garage (and in PassTech's My gear), share a car's public link |
 | Scrutineers | issue logbooks, find any logbook online, print its QR sticker, upload changes made to a cage |
 | Technical directors | all of the above, and manage their sanctioning body's scrutineers (see PassTech Pro's manual) |
 
 ### The home screen
 
-Once signed in, the home screen shows one card per mode: **Create a new logbook**, **Logbook library**, **Logbook requests** (cage designs sent to you from the Rollcage assessment tool), **Fabricators and scrutineers** (find one near you, or list yourself), **My account**, **Club admin** for technical directors (the club's scrutineers and fabricators), and **Sanctioning bodies** for Frog Racing's System admins. The bar at the top shows who you're signed in as and your accreditations. At the top of each mode, a navigation trail shows where you are -- for example **Home › Logbook library ›** and the name of the logbook open below -- and each part of it but the last takes you back to that page (**Home** brings you back here). Event scrutineering and event admin are on PassTech Pro; the link under the cards opens it.
+Once signed in, the home screen shows one card per mode: **Create a new logbook** (scrutineers), **Logbook library**, **Logbook requests** (cage designs sent to you from the Rollcage assessment tool), **Fabricators and scrutineers** (find one near you, or list yourself), **My account**, **Club admin** for technical directors (the club's scrutineers and fabricators), and **Sanctioning bodies** for Frog Racing's System admins. The bar at the top shows who you're signed in as and your accreditations. At the top of each mode, a navigation trail shows where you are -- for example **Home › Logbook library ›** and the name of the logbook open below -- and each part of it but the last takes you back to that page (**Home** brings you back here). Event scrutineering and event admin are on PassTech Pro; the link under the cards opens it.
 
 ![The home screen of a technical director.](L01-home.png)
 
@@ -78,7 +78,7 @@ The logbook then opens below the panel, in parts like the Rollcage assessment to
 | Parts 2 to 6 | the cage: design, tubing, installation, welds, seats and belts, checked against the sanctioning body's rules |
 | Part 7 — Log | the car's events, repairs and cage updates, once the logbook is issued |
 
-A car owner prepares the logbook the same way, then brings this device to the inspection or sends the scrutineer the file (**Export to a file**): the scrutineer issues it.
+A car owner describes the cage in the Rollcage assessment tool and sends it from there (Design reviews, as a logbook request) or brings the file to the inspection: the scrutineer creates and issues the logbook.
 
 ### Logbook information
 

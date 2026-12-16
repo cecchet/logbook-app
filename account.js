@@ -77,7 +77,8 @@
     (children || []).flat(3).forEach((c) => { if (c != null && c !== false) node.append(c.nodeType ? c : String(c)); });
     return node;
   }
-  const say = (kind, text) => { ui.message = { kind, text }; render(); };
+  // extra: buttons shown in the message's own box (e.g. sending the confirmation email again).
+  const say = (kind, text, extra) => { ui.message = { kind, text, extra }; render(); };
   const fail = (e) => say("fail", (e && (e.message || e.error_description)) || String(e));
   const field = (label, input) => h("div", { class: "field" }, [h("label", {}, [label]), input]);
   const input = (attrs, onchange) => h("input", Object.assign({ type: "text", oninput: (e) => onchange(e.target.value) }, attrs));
@@ -292,7 +293,11 @@
       render();
       return say("fail", /invalid login/i.test(error.message)
         ? "Wrong email or password. No password yet (an account made with sign-in links)? Use \u201cForgot your password?\u201d to set one."
-        : f.unconfirmed ? "Confirm your email address first, with the code (or link) we emailed you when you created the account." : error.message);
+        : f.unconfirmed ? "Confirm your email address first, with the code (or link) we emailed you when you created the account." : error.message,
+        f.unconfirmed ? () => [
+          h("button", { type: "button", class: "btn small", disabled: f.busy, onclick: () => resendEmail("confirm") }, ["Send the confirmation email again"]),
+          h("button", { type: "button", class: "btn small secondary", onclick: () => { f.sent = "confirm"; ui.message = null; render(); } }, ["I have the code"]),
+        ] : null);
     }
     f.unconfirmed = false;
     f.password = "";
@@ -402,7 +407,7 @@
         ]),
         desc(f.plan === "free" ? "Free: nothing to pay, no end date."
           : f.plan === "organization" ? "Club Pro is your club's plan: your account starts on Free, and Frog Racing sets your club up with you (info@frogracing.us). Its technical directors and scrutineers then get every Pro feature."
-          : "Your account starts on Free; once it's ready, subscribe to " + PLAN_NAME[f.plan] + " (" + PLAN_PRICE[f.plan] + ") under My account."),
+          : "Next: confirm your email with the code we send, then pay for " + PLAN_NAME[f.plan] + " (" + PLAN_PRICE[f.plan] + ") with PayPal, right away."),
         actions(h("button", { type: "button", class: "btn", disabled: f.busy, onclick: signUp }, [f.busy ? "Creating…" : "Create my account"])),
         desc("Scrutineers: create your account with the email your technical director accredited."),
       ];
@@ -423,8 +428,7 @@
         h("button", { type: "button", class: "btn", disabled: f.busy, onclick: passwordSignIn }, [f.busy ? "Signing in…" : "Sign in"]),
         h("button", { type: "button", class: "btn-link", onclick: tab("reset") }, ["Forgot your password?"]),
       ),
-      f.unconfirmed ? actions(h("button", { type: "button", class: "btn small", disabled: f.busy, onclick: () => resendEmail("confirm") }, ["Send the confirmation email again"]),
-        h("button", { type: "button", class: "btn small secondary", onclick: () => { f.sent = "confirm"; ui.message = null; render(); } }, ["I have the code"])) : null,
+
       desc("No account yet? ", h("button", { type: "button", class: "btn-link", onclick: tab("signup") }, ["Create one"]), " -- Free, or a Pro plan."),
     ];
   }
@@ -4348,7 +4352,7 @@
     // The other Frog Racing tools (links).
     passtech: { title: "PassTech", text: "Check your safety gear against the rules, keep it in My gear, pre-fill your tech sheet.", href: "https://passtech.frogracing.us/", local: "http://localhost:5004/", logo: "/icons/passtech-logo.png" },
     rollcage: { title: "Rollcage assessment tool", text: "Describe a roll cage, see it in 3D, rate it and check it against your sanctioning body's rules.", href: "https://rollcage.frogracing.us/", local: "http://localhost:5003/", logo: "/core/images/favicon-192.png" },
-    account: { title: "My account", text: "Your plan and when it ends, your logbook credits, your name and password -- and your body's plan, for technical directors." },
+    account: { logo: () => (SITE === "scrutineering" ? "/icons/passtechpro-icon-192.png" : "/icons/icon-192.png"), title: "My account", text: "Your plan and when it ends, your logbook credits, your name and password -- and your body's plan, for technical directors." },
   };
   // The other site's address (locally: this page with ?site=).
   function otherSite() {
@@ -4369,10 +4373,12 @@
     const manager = organizer || MANAGE.some(canAnywhere);
     const sheets = organizer || canAnywhere("edit_tech_sheets");
     if (SITE !== "scrutineering") {
-      return [[null, ["create", "library"].concat(canAnywhere("issue_logbooks") ? ["requests"] : [], ["directory"], manager ? ["club"] : [], admin ? ["bodies"] : [], ["account"])]];
+      // Creating a logbook is the scrutineers' (owners see theirs in the library and in PassTech).
+      return [[null, (staff ? ["create"] : []).concat(["library"], canAnywhere("issue_logbooks") ? ["requests"] : [], ["directory"], manager ? ["club"] : [], admin ? ["bodies"] : [], ["account"])]];
     }
     return [
-      [null, ["passtech", "rollcage", "account", "directory"].concat(staff ? [] : ["logbooks"])],
+      // (The fabricator and scrutineer directory is in PassTech and the Rollcage tool.)
+      [null, ["passtech", "rollcage", "account"]],
       ["Scrutineers", staff ? ["event"].concat(ANNUAL_PERMS.some(canAnywhere) ? ["annual"] : [], ["logbooks"]) : []],
       ["Club", [].concat(organizer ? ["events"] : [], manager ? ["club"] : [], sheets ? ["techsheets"] : [], organizer ? ["clubannual"] : [])],
       ["System admin", admin ? ["bodies"] : []],
@@ -4403,12 +4409,10 @@
     const requestsBadge = waiting ? waiting + " logbook request" + (waiting === 1 ? "" : "s") + " waiting" : null;
     const badge = { library: garage, logbooks: [garage, requestsBadge].filter(Boolean).join(" · ") || null, event: open ? open + " open now" : null, requests: requestsBadge };
     const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-    let k = from || 0;
     return h("div", { class: "account-modes" }, modes.map((m) => {
       const M = MODES[m];
-      if (!M.href) k++;
       const inner = [
-        M.logo ? h("img", { class: "account-mode-logo", src: M.logo, alt: "" }) : h("span", { class: "account-mode-number" }, [String(k)]),
+        M.logo ? h("img", { class: "account-mode-logo", src: typeof M.logo === "function" ? M.logo() : M.logo, alt: "" }) : null,
         h("span", { class: "account-mode-title" }, [M.title + (M.href ? " ↗" : "")]),
         h("span", { class: "account-mode-text" }, [M.text]),
         badge[m] ? h("span", { class: "badge info" }, [badge[m]]) : null,
@@ -4582,6 +4586,37 @@
     if (m === "annual") out.push(renderAnnual());
     if (m === "account") out.push(renderAccount());
     return out;
+  }
+
+  // ---- Finishing a new account: paying the plan picked when signing up ----
+  // Pro user or Fabricator Pro picked, still on Free: its PayPal subscription, or "Stay on Free"
+  // (which forgets the plan picked). Club Pro: Frog Racing sets the club up -- nothing to pay here.
+  function planToPay() {
+    const a = ui.account;
+    return a && !ui.finishLater && (a.wantedPlan === "pro_user" || a.wantedPlan === "fabricator_pro") && a.plan && a.plan.plan === "free" ? a.wantedPlan : null;
+  }
+  async function stayOnFree() {
+    try {
+      ui.account = await rpc("save_my_profile", { p_first: ui.account.firstName || "", p_last: ui.account.lastName || "", p_wanted: "free" });
+      say("pass", "You're on Free. You can take a paid plan any time under My account.");
+    } catch (e) { fail(e); }
+  }
+  function renderFinishPlan() {
+    const k = planToPay();
+    if (!ui.paypal) setTimeout(loadAccountExtras, 0);
+    const c = ui.paypal || {};
+    return [
+      h("h2", {}, ["Finish creating your account"]),
+      h("div", { class: "account-card" }, [
+        h("div", { class: "account-card-title" }, [PLAN_NAME[k] + " -- " + PLAN_PRICE[k]]),
+        desc(PLAN_TEXT[k]),
+        !ui.paypal ? desc("Loading…")
+          : c.ready && c.plans && c.plans[k]
+            ? [desc("Pay with PayPal (or a card through PayPal) to start your plan now. It renews every year; cancel any time in your PayPal account."), subscribeButton(k)]
+            : desc("Subscribing online opens soon: Frog Racing will set your plan up with you (info@frogracing.us). Until then your account is on Free."),
+        actions(c.ready ? btn("Stay on Free for now", stayOnFree, "small secondary") : btn("Continue", () => { ui.finishLater = true; render(); }, "small secondary")),
+      ]),
+    ];
   }
 
   // ---- My account: plan, credits, name, password (20261215000000_plans_credits.sql) ----
@@ -4824,7 +4859,7 @@
     } else if (ui.publicView) {
       children.push(h("h2", {}, ["Logbook"]), renderPublic(), actions(h("a", { class: "btn small secondary", href: location.pathname }, ["Close"])));
     } else if (!ui.session) {
-      children.push(h("h2", {}, [ui.signIn.tab === "signup" ? "Create an account" : "Sign in"]), renderSignIn(), renderDevice());
+      children.push(h("h2", {}, [ui.signIn.tab === "signup" ? "Create an account" : "Sign in"]), renderSignIn(), SITE === "logbook" ? renderDevice() : null);
     } else if (ui.recovery) {
       children.push(h("h2", {}, ["Choose your password"]), desc("Signed in as " + ui.session.user.email + ". From now on you sign in with this password."),
         renderSetPassword("Your new password", () => { ui.recovery = false; render(); }));
@@ -4846,12 +4881,18 @@
         const modes = availableModes();
         if (!modes.concat(modes.includes("logbooks") ? ["create", "library"].concat(canAnywhere("issue_logbooks") ? ["requests"] : []) : []).includes(ui.mode)) ui.mode = "home";
         const home = ui.mode === "home" || !app;
-        children.push(home ? renderHome() : renderModeView(ui.mode));
+        // A paid plan picked when signing up: paid right away, before anything else.
+        children.push(home && planToPay() ? renderFinishPlan() : home ? renderHome() : renderModeView(ui.mode));
       }
     }
     // A long transfer running (photos, a batch of logbooks): its progress.
     if (ui.busy) children.push(h("p", { class: "account-busy" }, [ui.busy]));
-    if (ui.message) children.push(h("p", { class: ui.message.kind === "pass" ? "library-notice" : "verdict fail", title: "Click to dismiss", onclick: () => { ui.message = null; render(); } }, [ui.message.text]));
+    if (ui.message) {
+      const m = ui.message;
+      children.push(m.extra
+        ? h("div", { class: m.kind === "pass" ? "library-notice" : "verdict fail" }, [h("p", { class: "account-message-text" }, [m.text]), actions(...m.extra())])
+        : h("p", { class: m.kind === "pass" ? "library-notice" : "verdict fail", title: "Click to dismiss", onclick: () => { ui.message = null; render(); } }, [m.text]));
+    }
     holder.replaceChildren(h("div", { class: "panel account-panel" }, children));
   }
 

@@ -442,7 +442,8 @@
     add_verification: (a) => { lbVerifications.push({ kind: "verification", body: { items: a.p_items, note: a.p_note }, createdAt: new Date().toISOString() }); return { id: "v" + lbVerifications.length }; },
     // My account (20261215000000_plans_credits.sql): Pro user until next spring, 3 credits; the club's plan.
     my_account: () => ({ email: ME, firstName: "Alex", lastName: "Morgan", wantedPlan: "pro_user", hasProfile: true,
-      plan: { plan: "pro_user", endsAt: at(120), status: "active", paypal: true }, credits: 3, creditsRequired: false,
+      // (?demo=newpro: just signed up for Pro user, not paid yet -- the "Finish creating your account" step.)
+      plan: /demo=newpro/.test(location.search) ? { plan: "free", endsAt: null, status: "active" } : { plan: "pro_user", endsAt: at(120), status: "active", paypal: true }, credits: 3, creditsRequired: false,
       creditHistory: [{ delta: -1, reason: "use", at: at(-3), logbook: "FL-3HW8-T2NC", body: "passtech" },
         { delta: 4, reason: "purchase", at: at(-30), payment: { provider: "paypal", ref: "8XK29174DH1234", amount: 60, currency: "USD" } }],
       subscriptions: [], bodies: [{ body: "drc", plan: { plan: "organization", endsAt: at(20), status: "active" }, credits: 12 }] }),
@@ -504,7 +505,7 @@
         return { data: { subscription: { unsubscribe() {} } } };
       },
       signOut: async () => ({ error: null }), signInWithOtp: async () => ({ error: null }), verifyOtp: async () => ({ error: null }), resend: async () => ({ error: null }),
-      signInWithPassword: async () => ({ error: null }), signUp: async () => ({ data: { session: null }, error: null }),
+      signInWithPassword: async (o) => (/unconfirmed/.test(o.email) ? { error: { message: "Email not confirmed" } } : { error: null }), signUp: async () => ({ data: { session: null }, error: null }),
       resetPasswordForEmail: async () => ({ error: null }), updateUser: async () => ({ error: null }),
       getSession: async () => ({ data: { session: { user: { id: "demo-user", email: ME } } }, error: null }),
     },

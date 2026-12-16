@@ -7,7 +7,8 @@ const SITE = "http://localhost:5002/?site=logbook";
 const wait = (ms) => `await new Promise(r => setTimeout(r, ${ms}));`;
 // Clicks the visible button (or link styled as one) whose text matches; scope: a CSS selector.
 const click = (re, scope) => `{ const b = [...document.querySelectorAll(${JSON.stringify((scope ? scope + " " : "") + "button, a.btn, [role=button]")})].find(b => ${re}.test(b.textContent.trim()) && b.offsetParent); if (!b) throw new Error('no button ' + ${JSON.stringify(String(re))}); b.click(); } ${wait(700)}`;
-const mode = (re) => `${click(re, ".account-modes")} ${wait(800)} window.scrollTo(0, 0);`;
+// A home card, by its title (the cards aren't numbered any more).
+const mode = (title) => `{ const b = [...document.querySelectorAll('.account-modes .account-mode')].find(b => b.querySelector('.account-mode-title').textContent === ${JSON.stringify(title)}); if (!b) throw new Error('no card ' + ${JSON.stringify(title)}); b.click(); } ${wait(800)} window.scrollTo(0, 0);`;
 const unstick = `[...document.querySelectorAll('body *')].forEach(x => { if (getComputedStyle(x).position === 'sticky') x.style.setProperty('position', 'static', 'important'); });`;
 // Marks an element (found by the expression) with an id, for a clipped shot.
 const mark = (expr, id) => `{ ${unstick} document.getElementById('${id}')?.removeAttribute('id'); const e = ${expr}; if (!e) throw new Error('no element for ${id}'); e.id = '${id}'; e.scrollIntoView({ block: 'start' }); } ${wait(400)}`;
@@ -24,7 +25,7 @@ export default async function (a) {
   await a.shot("L01-home");
 
   // ---- Create a new logbook: from the FIA Article 253 design template ----
-  await a.eval(mode("/^1/"));
+  await a.eval(mode("Create a new logbook"));
   await a.shot("L10-create", PANEL);
   await a.eval(`${click("/^Start from a cage template$/", PANEL)} ${wait(1800)}`);
   await a.shot("L11-templates", "#library-dialog", 8, 900);
@@ -43,7 +44,7 @@ export default async function (a) {
   await a.shot("L14-ai", "#shot-ai");
 
   // ---- The library: find the club's logbook online, save it here ----
-  await a.eval(`window.confirm = () => true; document.querySelector('.account-crumbs a').click(); ${wait(700)} ${mode("/^2/")}`);
+  await a.eval(`window.confirm = () => true; document.querySelector('.account-crumbs a').click(); ${wait(700)} ${mode("Logbook library")}`);
   await a.eval(`${click("/Find a logbook online/", PANEL)}
     const i = document.querySelector('${PANEL} .account-section-body .field input'); i.value = 'Subaru'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); ${wait(200)}
     ${click("/^Find$/", PANEL)} ${wait(1200)}`);

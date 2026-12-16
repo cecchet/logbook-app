@@ -14,7 +14,7 @@ Sign in with your Frog Racing account: your email and password. It's the same ac
 
 ![The sign-in screen.](02-signin.png)
 
-**Create an account** (or **Create one**, and the *Create one* links in PassTech and the Rollcage tool) opens the plans side by side -- Free, Pro user ($9.99 a year), Fabricator Pro ($29.99 a year) and Club Pro ($99.99 a year, for clubs) -- with what each includes. **Choose** one, then enter your first and last name, your email and a password (at least 8 characters). We email you a link to confirm your address; open it, then sign in with your password. Your account starts on Free: a paid plan starts once it's paid (see My account), and Club Pro once Frog Racing has set your club up with you.
+**Create an account** (or **Create one**, and the *Create one* links in PassTech and the Rollcage tool) opens the plans side by side -- Free, Pro user ($9.99 a year), Fabricator Pro ($29.99 a year) and Club Pro ($99.99 a year, for clubs) -- with what each includes. **Choose** one, then enter your first and last name, your email and a password (at least 8 characters). We email you a code (and a link) to confirm your address: type the code on the page that opens, or open the link. Lost the email? **Send it again**. Picked Pro user or Fabricator Pro? Right after you confirm your email, **Finish creating your account** asks you to pay for it with PayPal (or **Stay on Free for now**). Club Pro starts once Frog Racing has set your club up with you.
 
 ![Creating an account.](03-signup.png)
 
@@ -24,17 +24,16 @@ Anyone can sign in to prepare or open a car's digital logbook. Everything else i
 
 ### The home screen
 
-Once signed in, the home screen shows a card for each thing you can do, in sections:
+Once signed in, the home screen shows a card for each thing you can do, in sections. (The fabricator and scrutineer directory is in PassTech and the Rollcage tool; car owners see their logbooks in PassTech's My gear.)
 
 | Section | Card | Who sees it | What it's for |
 |---|---|---|---|
 | (top) | PassTech ↗ | everyone | opens PassTech, the competitors' gear checker, in a new tab |
 | | Rollcage assessment tool ↗ | everyone | opens the Rollcage assessment tool in a new tab |
 | | My account | everyone | your plan, logbook credits, name and password (see My account) |
-| | Fabricators and scrutineers | everyone | the directory: find a roll cage fabricator or a scrutineer near you |
 | Scrutineers | Scrutineering | every accredited scrutineer | the events you're on the staff of: each car's tech sheet, its sign-off and stickers |
 | | Annual safety stickers | scrutineers allowed to issue them | season stickers for helmets, HANS, seats, fire extinguishers and suppression systems, outside an event |
-| | Digital logbooks | every scrutineer (and, at the top, everyone else) | creating a car's logbook, and the logbook library |
+| | Digital logbooks | every scrutineer | creating a car's logbook, and the logbook library |
 | Club | Event admin | technical directors | creating events, their staff, tech sheets and competitors |
 | | Club admin | technical directors, and scrutineers allowed to manage scrutineers | the club's disciplines, scrutineers, licenses and permissions, and the fabricators it endorses |
 | | Tech sheets | technical directors, and scrutineers allowed to edit tech sheets | the club's tech sheets |

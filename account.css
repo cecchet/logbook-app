@@ -405,3 +405,6 @@ a.account-crumb:hover { text-decoration: underline; }
 a.account-mode { text-decoration: none; }
 .account-mode-logo { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; }
 .account-plan-table tr.account-plan-group td { text-align: left; font-weight: 700; color: var(--ink); background: var(--bg); padding-top: 12px; }
+
+/* A message with its own buttons (e.g. resend the confirmation email). */
+.account-message-text { margin: 0 0 8px; }
