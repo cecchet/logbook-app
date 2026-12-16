@@ -4634,7 +4634,7 @@
   async function loadAccountExtras() {
     if (extrasLoading) return;
     extrasLoading = true;
-    if (!ui.paypal) ui.paypal = await fetch("/api/paypal").then((r) => r.json()).catch(() => ({ ready: false }));
+    if (!ui.paypal) { ui.paypal = await fetch("/api/paypal").then((r) => r.json()).catch(() => ({ ready: false })); render(); }
     extrasLoading = false;
     if (ui.roles && ui.roles.admin) {
       try { ui.adminSubs = await rpc("admin_subscriptions"); ui.adminWanted = await rpc("admin_wanted_plans"); render(); } catch (e) { fail(e); }
@@ -4743,7 +4743,6 @@
     if (!ui.paypal) setTimeout(loadAccountExtras, 0);
     const c = ui.paypal || {};
     const pl = a.plan;
-    const subscribable = ["pro_user", "fabricator_pro"].filter((k) => plan_rank(k) > plan_rank(pl.plan));
     const out = [
       h("div", { class: "account-card" }, [
         h("div", { class: "account-card-title" }, ["Your plan"]),
@@ -4752,13 +4751,8 @@
         pl.plan !== "free" && pl.paypal ? desc("Change your card or cancel in your PayPal account (Settings, Payments, Manage automatic payments). Cancelled, the plan runs to its end date, then you're back on Free.") : null,
         pl.admin ? desc("System admins have every feature, with no subscription.") : null,
         pl.plan !== "free" && !pl.paypal && !pl.admin ? desc("Given by Frog Racing until " + fmtDate(pl.endsAt) + ".") : null,
-        a.wantedPlan !== "free" && pl.plan === "free" ? desc("You asked for " + PLAN_NAME[a.wantedPlan] + " when you signed up.") : null,
-        subscribable.length ? h("div", { class: "account-subscribe" }, subscribable.map((k) => h("div", { class: "account-plan" + (a.wantedPlan === k ? " picked" : "") }, [
-          h("span", {}, [h("strong", {}, [PLAN_NAME[k]]), " -- " + PLAN_PRICE[k], h("br"), h("span", { class: "element-desc" }, [PLAN_TEXT[k]])]),
-          !c.ready ? null : c.plans && c.plans[k] ? subscribeButton(k) : h("span", { class: "element-desc" }, ["Opens soon"]),
-        ]))) : null,
-        subscribable.length && ui.paypal && !c.ready ? desc("Subscribing online opens soon. Until then, Frog Racing can set your plan up: info@frogracing.us.") : null,
       ]),
+      pl.admin ? null : renderChangePlan(a, c),
       h("div", { class: "account-card" }, [
         h("div", { class: "account-card-title" }, ["Logbook credits: " + a.credits]),
         desc("One credit pays for one endorsement of your car's logbook by PassTech" + (a.creditsRequired ? "" : " (not charged yet: credits are kept for when they are)") + "."),
@@ -4777,7 +4771,7 @@
     ])));
     const nf = { first: nameForm.first === null ? a.firstName || "" : nameForm.first, last: nameForm.last === null ? a.lastName || "" : nameForm.last };
     out.push(h("div", { class: "account-card" }, [
-      h("div", { class: "account-card-title" }, ["You"]),
+      h("div", { class: "account-card-title" }, ["Update your account information"]),
       h("div", { class: "field-row" }, [
         field("First name", input({ value: nf.first, autocomplete: "given-name" }, (v) => { nameForm.first = v; nameForm.last = nf.last; })),
         field("Last name", input({ value: nf.last, autocomplete: "family-name" }, (v) => { nameForm.last = v; nameForm.first = nameForm.first === null ? nf.first : nameForm.first; })),
@@ -4788,6 +4782,35 @@
     if (ui.show.password) out.push(renderSetPassword("A new password", () => toggle("password", false)));
     if (ui.roles && ui.roles.admin) out.push(renderAdminPlans());
     return out;
+  }
+  // Changing plans: the plans side by side, one picked (at first: the one asked for when signing up,
+  // if it's above the plan now), and what it takes to move to it.
+  function renderChangePlan(a, c) {
+    const cur = a.plan.plan;
+    const pick = ui.planPickFor === a.email && ui.planPick ? ui.planPick : plan_rank(a.wantedPlan) > plan_rank(cur) ? a.wantedPlan : cur;
+    const viaPaypal = cur !== "free" && a.plan.paypal && !a.plan.body;
+    const cancelHow = "cancel it in your PayPal account (Settings, Payments, Manage automatic payments)";
+    let what;
+    if (pick === cur) what = [desc("This is your plan now." + (cur === "free" ? " Pick a plan above to see how to move to it." : ""))];
+    else if (pick === "organization") what = (a.bodies || []).length
+      ? [desc("Club Pro is a club's plan, paid by its technical director: subscribe for your club in its card below. Everyone the club accredits (technical directors and scrutineers) gets every feature.")]
+      : [desc("Club Pro is a club's plan, paid by its technical director for the sanctioning body. Everyone the club accredits (technical directors and scrutineers) gets every feature. To set your club up: info@frogracing.us.")];
+    else if (a.plan.body) what = [desc("You have Club Pro through " + bodyName(a.plan.body) + ", which includes everything in " + PLAN_NAME[pick] + ".")];
+    else if (pick === "free") what = [desc(viaPaypal ? "To go back to Free, " + cancelHow + ". Your plan runs to its end date (" + fmtDate(a.plan.endsAt) + "), then you're on Free."
+      : "Your plan was given by Frog Racing and ends on " + fmtDate(a.plan.endsAt) + ", then you're on Free. Questions: info@frogracing.us.")];
+    else if (plan_rank(pick) < plan_rank(cur)) what = [desc("To move down to " + PLAN_NAME[pick] + ": " + (viaPaypal ? cancelHow : "let your plan end") + ", then subscribe to " + PLAN_NAME[pick] + " here once your " + PLAN_NAME[cur] + " plan ends (" + fmtDate(a.plan.endsAt) + ").")];
+    else what = [
+      h("p", {}, [h("strong", {}, [PLAN_NAME[pick]]), " -- " + PLAN_PRICE[pick]]),
+      !ui.paypal ? desc("Loading…")
+        : c.ready && c.plans && c.plans[pick] ? [desc("Pay with PayPal (or a card through PayPal): your plan starts right away and renews every year."), subscribeButton(pick)]
+        : desc("Subscribing online opens soon. Until then, Frog Racing can set your plan up: info@frogracing.us."),
+      viaPaypal ? desc("Your " + PLAN_NAME[cur] + " subscription keeps renewing in PayPal: once " + PLAN_NAME[pick] + " starts, " + cancelHow + ".") : null,
+    ];
+    return h("div", { class: "account-card" }, [
+      h("div", { class: "account-card-title" }, ["Change your plan"]),
+      renderPlanTable(pick, (k) => { ui.planPick = k; ui.planPickFor = a.email; render(); }),
+      h("div", { class: "account-plan picked" }, [h("span", {}, what)]),
+    ]);
   }
   const plan_rank = (k) => ({ organization: 3, fabricator_pro: 2, pro_user: 1 })[k] || 0;
   // Frog Racing: every paid plan by end date, who asked for one, and plans and credits by hand.
@@ -4867,6 +4890,8 @@
       const r = ui.roles;
       children.push(h("div", { class: "account-bar" }, [
         h("span", {}, ["Signed in as ", h("strong", {}, [ui.session.user.email])]),
+        ui.account && ui.account.plan ? h("span", { class: "badge " + (ui.account.plan.plan === "free" ? "info" : "pass"), title: planLine(ui.account.plan) },
+          [ui.account.plan.plan === "free" ? "Free tier" : PLAN_NAME[ui.account.plan.plan] || ui.account.plan.plan]) : null,
         r ? h("span", { class: "account-roles" }, [
           r.admin ? h("span", { class: "badge rec" }, ["System admin"]) : null,
           r.accreditations.map((a) => h("span", { class: "badge info", title: a.licenseExpires ? "License expires " + fmtDate(a.licenseExpires) : "" }, [roleLabel(a)])),
@@ -4894,6 +4919,16 @@
         : h("p", { class: m.kind === "pass" ? "library-notice" : "verdict fail", title: "Click to dismiss", onclick: () => { ui.message = null; render(); } }, [m.text]));
     }
     holder.replaceChildren(h("div", { class: "panel account-panel" }, children));
+    footer();
+  }
+  // The page's footer: the rules' sources only while a rollcage is open in the tool (not on these
+  // pages); "provided for free" and the TireRack link only for Free (and signed out).
+  function footer() {
+    const rules = document.getElementById("footerRules"), aff = document.querySelector(".footer-affiliate");
+    const tool = document.getElementById("app");
+    if (rules && !(tool && tool.offsetHeight > 50)) rules.hidden = true;
+    const paid = !!(ui.session && ui.account && ui.account.plan && ui.account.plan.plan !== "free");
+    if (aff) aff.hidden = paid;
   }
 
   // Signing out also removes the offline copies (people's names and photos) -- except what

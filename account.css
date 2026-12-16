@@ -408,3 +408,6 @@ a.account-mode { text-decoration: none; }
 
 /* A message with its own buttons (e.g. resend the confirmation email). */
 .account-message-text { margin: 0 0 8px; }
+
+/* (hidden for paid plans: see account.js footer()) */
+.footer-affiliate[hidden] { display: none; }

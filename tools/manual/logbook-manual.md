@@ -43,10 +43,11 @@ At the top right of every page, **How it works** gives a short guided tour of th
 
 **My account** (on the home screen) is the same on PassTech Pro and the Digital logbooks site:
 
-- **Your plan**: Free (it never ends), Pro user ($9.99 a year) or Fabricator Pro ($29.99 a year, everything in Pro user and more), with the date a paid plan renews or ends. A plan that's cancelled or not renewed runs until its end date, then your account is back on Free by itself. **Subscribe** pays for a plan with PayPal; change your card or cancel in your PayPal account. Until subscribing online opens, Frog Racing sets your plan up: email info@frogracing.us.
+- **Your plan**: Free (it never ends), Pro user ($9.99 a year) or Fabricator Pro ($29.99 a year, everything in Pro user and more), with the date a paid plan renews or ends. A plan that's cancelled or not renewed runs until its end date, then your account is back on Free by itself. Change your card or cancel in your PayPal account. Your plan also shows next to your email at the top of every page ("Free tier" or the plan's name).
+- **Change your plan**: the plans side by side. **Choose** one to see how to move to it: a higher plan has its PayPal **Subscribe** button (it starts right away; cancel the old subscription in PayPal once it has); a lower plan or Free means cancelling in PayPal and letting the plan run to its end date; Club Pro is bought by a club's technical director for the club. Until subscribing online opens, Frog Racing sets your plan up: email info@frogracing.us.
 - **Logbook credits**: one credit pays for a digital logbook endorsement. The page shows your balance and its history: each purchase, credit given to you, and the logbook each credit paid for. **Buy** gets one credit for $15, or a bundle of 10 for $100, with PayPal (until that opens, Frog Racing adds them for you). Endorsements aren't charged yet: credits are kept for when they are.
 - **Your organization**, for technical directors: your sanctioning body's plan and its own logbook credits, used for the endorsements its scrutineers make. **Club Pro** ($99.99 a year) gives the club its rulebook in PassTech, kept current, unlimited scrutineers, online tech sheets, unlimited annual stickers and digital logbooks -- and every Pro feature (cloud sync, the advanced AI vision models) to its technical directors and scrutineers; the technical director subscribes to it here.
-- **You**: your name, and **Change password**.
+- **Update your account information**: your name, and **Change my password**.
 
 ![My account.](L04-account.png)
 
