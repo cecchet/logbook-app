@@ -15,11 +15,11 @@ Sign in with your Frog Racing account: your email and password. It's the same ac
 
 ![The sign-in screen.](L02-signin.png)
 
-**Create an account** if you don't have one: your first and last name, your email, a password (at least 8 characters) and the plan you want (see My account). We email you a link to confirm your address; open it, then sign in with your password. A paid plan you pick here starts once it's paid; until then your account is on Free.
+**Create an account** (or **Create one**, and the *Create one* links in PassTech and the Rollcage tool) opens the plans side by side -- Free, Pro user ($9.99 a year), Fabricator Pro ($29.99 a year) and Club Pro ($99.99 a year, for clubs) -- with what each includes. **Choose** one, then enter your first and last name, your email and a password (at least 8 characters). We email you a link to confirm your address; open it, then sign in with your password. Your account starts on Free: a paid plan starts once it's paid (see My account), and Club Pro once Frog Racing has set your club up with you.
 
 ![Creating an account.](L03-signup.png)
 
-**Forgot your password?** emails you a link: open it on the same device and choose a new password. An account made before passwords existed has none yet: use **Forgot your password?** once to set one. **Email me a sign-in code** still works for an existing account, if you'd rather not type your password: open the link in that email or type its code.
+**Forgot your password?** emails you a link: open it on the same device and choose a new password. An account made before passwords existed has none yet: use **Forgot your password?** once to set one.
 
 Without signing in, **Open the logbook library** still opens the logbooks saved on this device.
 
@@ -33,7 +33,7 @@ Who can do what depends on your email:
 
 ### The home screen
 
-Once signed in, the home screen shows one card per mode: **Create a new logbook**, **Logbook library**, **Logbook requests** (cage designs sent to you from the Rollcage assessment tool), **Fabricators and scrutineers** (find one near you, or list yourself), **My account**, and for technical directors **Sanctioning bodies, scrutineers and tech sheets**. The bar at the top shows who you're signed in as and your accreditations. At the top of each mode, a navigation trail shows where you are -- for example **Home › Logbook library ›** and the name of the logbook open below -- and each part of it but the last takes you back to that page (**Home** brings you back here). Event scrutineering and event admin are on PassTech Pro; the link under the cards opens it.
+Once signed in, the home screen shows one card per mode: **Create a new logbook**, **Logbook library**, **Logbook requests** (cage designs sent to you from the Rollcage assessment tool), **Fabricators and scrutineers** (find one near you, or list yourself), **My account**, **Club admin** for technical directors (the club's scrutineers and fabricators), and **Sanctioning bodies** for Frog Racing's System admins. The bar at the top shows who you're signed in as and your accreditations. At the top of each mode, a navigation trail shows where you are -- for example **Home › Logbook library ›** and the name of the logbook open below -- and each part of it but the last takes you back to that page (**Home** brings you back here). Event scrutineering and event admin are on PassTech Pro; the link under the cards opens it.
 
 ![The home screen of a technical director.](L01-home.png)
 
@@ -43,9 +43,9 @@ At the top right of every page, **How it works** gives a short guided tour of th
 
 **My account** (on the home screen) is the same on PassTech Pro and the Digital logbooks site:
 
-- **Your plan**: Free (it never ends), Pro user ($19 a year) or Fabricator Pro ($29 a year, everything in Pro user and more), with the date a paid plan renews or ends. A plan that's cancelled or not renewed runs until its end date, then your account is back on Free by itself. **Subscribe** pays for a plan with PayPal; change your card or cancel in your PayPal account. Until subscribing online opens, Frog Racing sets your plan up: email info@frogracing.us.
+- **Your plan**: Free (it never ends), Pro user ($9.99 a year) or Fabricator Pro ($29.99 a year, everything in Pro user and more), with the date a paid plan renews or ends. A plan that's cancelled or not renewed runs until its end date, then your account is back on Free by itself. **Subscribe** pays for a plan with PayPal; change your card or cancel in your PayPal account. Until subscribing online opens, Frog Racing sets your plan up: email info@frogracing.us.
 - **Logbook credits**: one credit pays for a digital logbook endorsement. The page shows your balance and its history: each purchase, credit given to you, and the logbook each credit paid for. **Buy** gets one credit for $15, or a bundle of 10 for $100, with PayPal (until that opens, Frog Racing adds them for you). Endorsements aren't charged yet: credits are kept for when they are.
-- **Your organization**, for technical directors: your sanctioning body's plan and its own logbook credits, used for the endorsements its scrutineers make. **Club Pro** ($99 a year) gives the body club support -- its rulebook in PassTech, kept current, and the stronger tag reader for its scrutineers -- and unlimited annual stickers; the technical director subscribes to it here.
+- **Your organization**, for technical directors: your sanctioning body's plan and its own logbook credits, used for the endorsements its scrutineers make. **Club Pro** ($99.99 a year) gives the club its rulebook in PassTech, kept current, unlimited scrutineers, online tech sheets, unlimited annual stickers and digital logbooks -- and every Pro feature (cloud sync, the advanced AI vision models) to its technical directors and scrutineers; the technical director subscribes to it here.
 - **You**: your name, and **Change password**.
 
 ![My account.](L04-account.png)

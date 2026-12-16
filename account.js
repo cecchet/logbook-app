@@ -190,6 +190,8 @@
     // (supabase/migrations/20261110000000_annual_car_permission.sql: its own training -- not a standard one.)
     ["issue_annual_car_stickers", "Issue annual car stickers"], ["void_stickers", "Void stickers"],
     ["sign_off_tech_sheets", "Sign off tech sheets"], ["issue_logbooks", "Issue logbooks"], ["add_logbook_entries", "Add logbook entries"],
+    // (supabase/migrations/20261219000000_edit_tech_sheets_permission.sql: not a standard one either.)
+    ["edit_tech_sheets", "Add and edit tech sheets"],
   ];
   const ALL_PERMISSIONS = PERMISSIONS.map(([p]) => p);
   const DEFAULT_SCRUTINEER = ["issue_annual_stickers", "void_stickers", "sign_off_tech_sheets", "issue_logbooks", "add_logbook_entries"];
@@ -222,18 +224,59 @@
   const canChange = (a) => ui.roles.admin || (a.role !== "technical_director" && a.email !== ui.roles.email && accPermissions(a).every((p) => canIn(a.body_id, a.discipline, p)));
 
   // ---- Sign-in ---------------------------------------------------------
-  // With an email and a password; or, once, a sign-in code by email (an account made before
-  // passwords, a forgotten password: "Forgot your password?" emails a link to set one).
+  // With an email and a password (an account made before passwords, or a forgotten password:
+  // "Forgot your password?" emails a link to set one).
   // Creating an account takes a first and last name and the plan wanted (save_my_profile, once
   // signed in); Supabase emails a link to confirm the address first.
   const PLAN_NAME = { free: "Free", pro_user: "Pro user", fabricator_pro: "Fabricator Pro", organization: "Club Pro" };
-  const PLAN_PRICE = { pro_user: "$19 a year", fabricator_pro: "$29 a year", organization: "$99 a year" };
+  const PLAN_PRICE = { pro_user: "$9.99 a year", fabricator_pro: "$29.99 a year", organization: "$99.99 a year" };
   const PLAN_TEXT = {
     free: "PassTech as it is today, with your gear on your devices. No end date.",
-    pro_user: "PassTech's stronger tag reader, and your gear, tech sheets and rollcage library synced to the cloud, on any device.",
-    fabricator_pro: "Everything in Pro user, plus your listing as a fabricator, design reviews in the Rollcage tool and online support.",
-    organization: "Club support (your rulebook in PassTech, kept current, and the stronger tag reader for your scrutineers) and unlimited annual stickers.",
+    pro_user: "The advanced AI vision model for tag recognition, and your gear, tech sheets and rollcage library synced to the cloud, on any device.",
+    fabricator_pro: "Everything in Pro user, plus the advanced AI vision model for roll cage photos in the Rollcage tool, your listing as a fabricator, design reviews in the Rollcage tool and online support.",
+    organization: "Club support (your rulebook in PassTech, kept current), unlimited scrutineers, online tech sheets, unlimited annual stickers and digital logbooks -- and every Pro feature for your technical directors and scrutineers.",
   };
+  // The plans side by side (sign-up's landing page): what each includes, its price, and a button
+  // to pick it. picked: the plan id; onPick(id).
+  const PLAN_ORDER = ["free", "pro_user", "fabricator_pro", "organization"];
+  // By tool: PassTech, then the Rollcage tool, then the club's own features. Club Pro gives its
+  // technical directors and scrutineers every feature marked for it.
+  const PLAN_ROWS = [
+    ["PassTech"],
+    ["PassTech as today: rulebook checks, My gear, tag scanning, buyer and scrutineer modes", ["✓", "✓", "✓", "✓"]],
+    ["Advanced AI vision model for tag recognition", ["", "✓", "✓", "✓"]],
+    ["My gear and tech sheets synced to the cloud, on any device", ["", "✓", "✓", "✓"]],
+    ["Rollcage tool"],
+    ["Rollcage tool design and load test simulations", ["✓", "✓", "✓", "✓"]],
+    ["Rollcage library synced to the cloud, on any device", ["", "✓", "✓", "✓"]],
+    ["Custom load test simulations synced to the cloud", ["", "", "✓", "✓"]],
+    ["Advanced AI vision model for roll cage photos (bars, gussets...)", ["", "", "✓", "✓"]],
+    ["Design reviews", ["", "", "✓", "✓"]],
+    ["Online support for the Rollcage tool", ["", "", "✓", "✓"]],
+    ["Listed as a fabricator in PassTech and PassTech Pro", ["", "", "✓", ""]],
+    ["Club"],
+    ["Club support: the club's rulebook in PassTech, kept current (up to 6 updates a year)", ["", "", "", "✓"]],
+    ["Unlimited number of scrutineers", ["", "", "", "✓"]],
+    ["Scrutineer and fabricator directory: the club's scrutineers and the fabricators it endorses", ["", "", "", "✓"]],
+    ["Online tech sheets", ["", "", "", "✓"]],
+    ["Unlimited annual tech stickers", ["", "", "", "✓"]],
+    ["Digital logbooks", ["", "", "", "✓"]],
+  ];
+  function renderPlanTable(picked, onPick) {
+    const cls = (k) => (k === picked ? "picked" : null);
+    return h("div", { class: "account-plan-table-wrap" }, [h("table", { class: "account-plan-table" }, [
+      h("thead", {}, [h("tr", {}, [h("th", {}, []), ...PLAN_ORDER.map((k) => h("th", { class: cls(k) }, [
+        PLAN_NAME[k], k === "organization" ? h("div", { class: "element-desc" }, ["for clubs: everything for its technical directors and scrutineers"]) : null]))])]),
+      h("tbody", {}, [
+        ...PLAN_ROWS.map(([what, marks]) => marks
+          ? h("tr", {}, [h("td", {}, [what]), ...marks.map((m, i) => h("td", { class: cls(PLAN_ORDER[i]) }, [m]))])
+          : h("tr", { class: "account-plan-group" }, [h("td", { colspan: "5" }, [what])])),
+        h("tr", { class: "account-plan-price" }, [h("td", {}, ["Price"]), ...PLAN_ORDER.map((k) => h("td", { class: cls(k) }, [k === "free" ? "Free" : PLAN_PRICE[k]]))]),
+        h("tr", {}, [h("td", {}, []), ...PLAN_ORDER.map((k) => h("td", { class: cls(k) }, [
+          h("button", { type: "button", class: "btn small" + (k === picked ? "" : " secondary"), onclick: () => onPick(k) }, [k === picked ? "✓ Chosen" : "Choose"])]))]),
+      ]),
+    ])]);
+  }
   // Logbook credits are sold one at a time or in a bundle of 10 (the server's list wins).
   const CREDIT_PACKS = { 1: 15, 10: 100 };
   const authRedirect = () => location.origin + location.pathname;
@@ -274,19 +317,6 @@
     if (error) { render(); return fail(error); }
     f.sent = "reset"; ui.message = null; render();
   }
-  async function sendSignIn() {
-    const email = ui.signIn.email.trim();
-    if (!email.includes("@")) return say("fail", "Enter your email address.");
-    ui.signIn.busy = true; render();
-    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: authRedirect(), shouldCreateUser: false } });
-    ui.signIn.busy = false;
-    if (error) { render(); return say("fail", /signups not allowed|not found/i.test(error.message) ? "No account with this email: create one instead." : error.message); }
-    ui.signIn.sent = "code"; ui.message = null; render();
-  }
-  async function verifyCode() {
-    const { error } = await sb.auth.verifyOtp({ email: ui.signIn.email.trim(), token: ui.signIn.code.trim(), type: "email" });
-    if (error) fail(error);
-  }
   async function setNewPassword(pw, again) {
     if (pw.length < 8) return say("fail", "Choose a password of at least 8 characters.");
     if (pw !== again) return say("fail", "The two passwords differ.");
@@ -318,18 +348,13 @@
       return [h("p", {}, ["We emailed a link to ", h("strong", {}, [f.email]), ". Open it on this device to choose your password."]),
         actions(btn("Back to sign in", tab("signin"), "secondary"))];
     }
-    if (f.sent === "code") {
-      return [
-        h("p", {}, ["We sent a sign-in email to ", h("strong", {}, [f.email]), ". Open its link on this device, or type the code it contains:"]),
-        h("div", { class: "field-row" }, [field("Code", input({ value: f.code, inputmode: "numeric", autocomplete: "one-time-code", placeholder: "123456" }, (v) => { f.code = v; }))]),
-        actions(btn("Sign in", verifyCode), btn("Back", () => { f.sent = false; f.code = ""; render(); }, "secondary")),
-      ];
-    }
     const tabs = h("div", { class: "account-tabs" }, [["signin", "Sign in"], ["signup", "Create an account"]].map(([t, label]) =>
       h("button", { type: "button", class: "account-tab" + (f.tab === t || (t === "signin" && f.tab !== "signup") ? " on" : ""), onclick: tab(t) }, [label])));
     if (f.tab === "signup") {
       return [tabs,
-        desc("One account for PassTech Pro, PassTech, the Rollcage tool and your car's logbook."),
+        desc("One account for PassTech, PassTech Pro, the Rollcage tool and your car's logbook. Pick a plan -- you can change it later under My account."),
+        renderPlanTable(f.plan, (k) => { f.plan = k; render(); }),
+        h("div", { class: "account-card-subtitle" }, ["Your details"]),
         h("div", { class: "field-row" }, [
           field("First name", input({ value: f.first, autocomplete: "given-name" }, (v) => { f.first = v; })),
           field("Last name", input({ value: f.last, autocomplete: "family-name" }, (v) => { f.last = v; })),
@@ -338,12 +363,9 @@
           emailField(signUp),
           field("Password (8 characters or more)", input({ type: "password", value: f.password, autocomplete: "new-password" }, (v) => { f.password = v; })),
         ]),
-        h("div", { class: "account-card-subtitle" }, ["Your plan"]),
-        h("div", { class: "account-plans" }, ["free", "pro_user", "fabricator_pro"].map((k) => h("label", { class: "account-plan" + (f.plan === k ? " picked" : "") }, [
-          h("input", { type: "radio", name: "signup-plan", checked: f.plan === k, onchange: () => { f.plan = k; render(); } }),
-          h("span", {}, [h("strong", {}, [PLAN_NAME[k]]), k === "free" ? "" : " -- " + PLAN_PRICE[k], h("br"), h("span", { class: "element-desc" }, [PLAN_TEXT[k]])]),
-        ]))),
-        f.plan !== "free" ? desc("You start on Free; once your account is ready, subscribe to " + PLAN_NAME[f.plan] + " under My account.") : null,
+        desc(f.plan === "free" ? "Free: nothing to pay, no end date."
+          : f.plan === "organization" ? "Club Pro is your club's plan: your account starts on Free, and Frog Racing sets your club up with you (info@frogracing.us). Its technical directors and scrutineers then get every Pro feature."
+          : "Your account starts on Free; once it's ready, subscribe to " + PLAN_NAME[f.plan] + " (" + PLAN_PRICE[f.plan] + ") under My account."),
         actions(h("button", { type: "button", class: "btn", disabled: f.busy, onclick: signUp }, [f.busy ? "Creating…" : "Create my account"])),
         desc("Scrutineers: create your account with the email your technical director accredited."),
       ];
@@ -363,9 +385,8 @@
       actions(
         h("button", { type: "button", class: "btn", disabled: f.busy, onclick: passwordSignIn }, [f.busy ? "Signing in…" : "Sign in"]),
         h("button", { type: "button", class: "btn-link", onclick: tab("reset") }, ["Forgot your password?"]),
-        h("button", { type: "button", class: "btn-link", onclick: sendSignIn, title: "We email you a one-time code or link instead" }, ["Email me a sign-in code"]),
       ),
-      desc("No account yet? ", h("button", { type: "button", class: "btn-link", onclick: tab("signup") }, ["Create one"]), " -- free."),
+      desc("No account yet? ", h("button", { type: "button", class: "btn-link", onclick: tab("signup") }, ["Create one"]), " -- Free, or a Pro plan."),
     ];
   }
 
@@ -3133,12 +3154,25 @@
   function manageableBodies() {
     return ui.roles.admin ? ui.bodies : ui.bodies.filter((b) => isOrganizer(b.id) || MANAGE.some((p) => can(b.id, p)));
   }
-  function renderBodies() {
-    const admin = ui.roles.admin;
-    const manageable = manageableBodies();
+  // The clubs (sanctioning bodies) a Club section works on: Club admin, whoever manages
+  // scrutineers; Tech sheets, also whoever may edit them; Annual stickers, the organizers.
+  function clubBodies(mode) {
+    if (mode === "bodies") return ui.roles.admin ? ui.bodies : [];
+    if (mode === "club") return manageableBodies();
+    const ok = mode === "techsheets" ? (b) => isOrganizer(b.id) || can(b.id, "edit_tech_sheets") : (b) => isOrganizer(b.id);
+    return ui.bodies.filter((b) => ok(b) && !b.disabled_at && !b.deleted_at);
+  }
+  // mode: "bodies" (System admin: every body, all of it) or a Club section ("club",
+  // "techsheets", "clubannual"): its part of one club -- picked first when there are several.
+  function renderBodies(mode) {
+    mode = mode || "bodies";
+    const admin = ui.roles.admin && mode === "bodies";
+    const manageable = clubBodies(mode);
+    if (!ui.body && mode !== "bodies" && manageable.length === 1) { ui.body = manageable[0].id; ui.bodyTab = "scrutineers"; }
     const open = ui.body && manageable.find((b) => b.id === ui.body);
-    if (open) return renderBody(open);
+    if (open) return renderBody(open, mode);
     const out = [];
+    if (mode !== "bodies") out.push(desc("Pick the club:"));
     if (admin) {
       out.push(actions(
         btn("Add a sanctioning body", () => { if (!ui.show.addBody) Object.assign(bodyForm, { id: "", name: "", note: "" }); toggle("addBody"); }, ui.show.addBody ? "small" : "small secondary"),
@@ -3176,7 +3210,14 @@
     });
     return out;
   }
-  function renderBody(b) {
+  function renderBody(b, mode) {
+    mode = mode || "bodies";
+    if (mode === "techsheets") return [h("h3", { class: "account-event-title" }, [b.name + " (" + bodyCode(b.id) + ")"]), renderBodyTechSheets(b)];
+    if (mode === "clubannual") return [h("h3", { class: "account-event-title" }, [b.name + " (" + bodyCode(b.id) + ")"]), renderBodyAnnualGear(b)];
+    // Club admin: its scrutineers and fabricators; System admin: also renaming, disabling, its
+    // tech sheets and annual stickers.
+    const full = mode === "bodies";
+    if (!full && ui.bodyTab !== "fabricators") ui.bodyTab = "scrutineers";
     const admin = ui.roles.admin;
     const people = ui.accreditations.filter((a) => a.body_id === b.id && (admin || !a.deleted_at));
     const out = [
@@ -3186,11 +3227,11 @@
       isOrganizer(b.id)
         ? h("div", { class: "field-row" }, [field("Endorses logbooks on", select(LEVELS.map(([k, n]) => [k, n + " evidence or better"]), b.logbook_min_level || "paper", (v) => setBodyLevel(b, v)))])
         : desc("Endorses logbooks on " + LEVEL_NAME[b.logbook_min_level || "paper"].toLowerCase() + " evidence or better."),
-      admin ? actions(
+      admin && full ? actions(
         btn("Edit body", () => { Object.assign(bodyForm, { id: b.id, name: b.name, note: b.logbook_number_note || "" }); toggle("editBody"); }, ui.show.editBody ? "small" : "small secondary"),
         accStatus(b) === "active" ? btn("Disable body", () => setBodyState(b, "disabled"), "small secondary") : btn("Re-enable body", () => setBodyState(b, "active"), "small secondary"),
       ) : null,
-      admin && ui.show.editBody ? h("div", { class: "account-card" }, [
+      admin && full && ui.show.editBody ? h("div", { class: "account-card" }, [
         h("div", { class: "account-card-title" }, ["Edit " + b.name]),
         h("div", { class: "field-row" }, [field("Short id (fixed)", input({ value: bodyCode(b.id), disabled: true }, () => {})), field("Name", input({ value: bodyForm.name }, (v) => { bodyForm.name = v; }))]),
         h("div", { class: "field-row" }, [field("How it numbers logbooks", input({ value: bodyForm.note, placeholder: "e.g. scrutineer code + last 6 of the VIN" }, (v) => { bodyForm.note = v; }))]),
@@ -3198,7 +3239,7 @@
       ]) : null,
       // Tech sheets: the body's organizers (technical directors, System admins).
       isOrganizer(b.id) || can(b.id, "add_scrutineers") ? tabs([["scrutineers", "Scrutineers (" + people.filter((a) => !a.deleted_at).length + ")"]].concat(
-        isOrganizer(b.id) ? [["techsheets", "Tech sheets (" + bodyTemplates(b.id).length + ")"], ["annual", "Annual stickers"]] : [],
+        full && isOrganizer(b.id) ? [["techsheets", "Tech sheets (" + bodyTemplates(b.id).length + ")"], ["annual", "Annual stickers"]] : [],
         [["fabricators", "Fabricators"]]), ui.bodyTab, (t) => { ui.bodyTab = t; if (t === "fabricators" && ui.bodyFabs) delete ui.bodyFabs[b.id]; render(); }) : null,
     ];
     if (ui.bodyTab === "fabricators" && (isOrganizer(b.id) || can(b.id, "add_scrutineers"))) {
@@ -4259,7 +4300,15 @@
     requests: { title: "Logbook requests", text: "Roll cage designs sent to you from the Rollcage assessment tool for a logbook: open one, inspect the car, and issue its logbook." },
     logbooks: { title: "Digital logbooks", text: "A car's logbook: create a new one, or open one from the logbook library -- on this device and online." },
     annual: { title: "Annual safety stickers", text: "Season stickers for helmets, HANS, seats, fire extinguishers and suppression systems -- outside an event, from a competitor's application or last season's sticker." },
-    bodies: { title: "Sanctioning bodies, scrutineers and tech sheets", text: "Technical directors, scrutineers, their licenses and permissions, and each body's tech sheets." },
+    bodies: { title: "Sanctioning bodies", text: "Every sanctioning body: create, rename and disable them, their technical directors and scrutineers, and the System admins." },
+    // The Club section (PassTech Pro): one club (sanctioning body) at a time -- picked first when
+    // there are several.
+    club: { title: "Club admin", text: "Your club's scrutineers -- add, edit and remove them, their licenses and permissions -- its disciplines, and the fabricators it endorses." },
+    techsheets: { title: "Tech sheets", text: "Your club's tech sheets: add and edit them, for its events and classes." },
+    clubannual: { title: "Annual stickers", text: "Which annual stickers your club issues, per discipline, and its annual car inspection sheet." },
+    // The other Frog Racing tools (links).
+    passtech: { title: "PassTech", text: "Check your safety gear against the rules, keep it in My gear, pre-fill your tech sheet.", href: "https://passtech.frogracing.us/", local: "http://localhost:5004/", logo: "/icons/passtech-logo.png" },
+    rollcage: { title: "Rollcage assessment tool", text: "Describe a roll cage, see it in 3D, rate it and check it against your sanctioning body's rules.", href: "https://rollcage.frogracing.us/", local: "http://localhost:5003/", logo: "/core/images/favicon-192.png" },
     account: { title: "My account", text: "Your plan and when it ends, your logbook credits, your name and password -- and your body's plan, for technical directors." },
   };
   // The other site's address (locally: this page with ?site=).
@@ -4270,16 +4319,27 @@
     return location.pathname + "?site=" + other;
   }
 
-  function availableModes() {
+  // The home screen's cards, by section: [[title or null, [modes]]]. PassTech Pro: the other
+  // tools and the account; Scrutineers; Club (technical directors, and scrutineers allowed to
+  // manage scrutineers or edit tech sheets); System admin. Digital logbooks: one list.
+  function homeSections() {
     const r = ui.roles;
     const staff = r && r.accreditations.length > 0;
-    const organizer = r && (r.admin || r.accreditations.some((a) => a.role === "technical_director"));
-    // Sanctioning bodies: organizers, and whoever manages a body's scrutineers.
+    const admin = !!(r && r.admin);
+    const organizer = r && (admin || r.accreditations.some((a) => a.role === "technical_director"));
     const manager = organizer || MANAGE.some(canAnywhere);
-    return SITE === "scrutineering"
-      ? (staff ? ["event"] : []).concat(ANNUAL_PERMS.some(canAnywhere) ? ["annual"] : [], ["logbooks", "directory"], organizer ? ["events"] : [], manager ? ["bodies"] : [], ["account"])
-      : ["create", "library"].concat(canAnywhere("issue_logbooks") ? ["requests"] : [], ["directory"], manager ? ["bodies"] : [], ["account"]);
+    const sheets = organizer || canAnywhere("edit_tech_sheets");
+    if (SITE !== "scrutineering") {
+      return [[null, ["create", "library"].concat(canAnywhere("issue_logbooks") ? ["requests"] : [], ["directory"], manager ? ["club"] : [], admin ? ["bodies"] : [], ["account"])]];
+    }
+    return [
+      [null, ["passtech", "rollcage", "account", "directory"].concat(staff ? [] : ["logbooks"])],
+      ["Scrutineers", staff ? ["event"].concat(ANNUAL_PERMS.some(canAnywhere) ? ["annual"] : [], ["logbooks"]) : []],
+      ["Club", [].concat(organizer ? ["events"] : [], manager ? ["club"] : [], sheets ? ["techsheets"] : [], organizer ? ["clubannual"] : [])],
+      ["System admin", admin ? ["bodies"] : []],
+    ].filter(([, modes]) => modes.length);
   }
+  const availableModes = () => homeSections().flatMap(([, modes]) => modes);
   // The home screen shows the modes only; Event and Admin modes don't use
   // the logbook editor, and the library starts on its list -- each hides it.
   function goMode(mode) {
@@ -4295,38 +4355,59 @@
     holder.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   // One card per mode, numbered.
-  function modeCards(modes) {
+  // from: how many cards came before (sections number on from each other).
+  function modeCards(modes, from) {
     const open = ui.events.filter((e) => e.open && e.myRole).length;
     const garage = ui.garage.length ? ui.garage.length + " in your garage" : null;
     if (ui.designRequests === undefined && canAnywhere("issue_logbooks")) { ui.designRequests = null; loadLogbookRequests(); }
     const waiting = myLogbookRequests().filter(({ r }) => r.status === "open").length;
     const requestsBadge = waiting ? waiting + " logbook request" + (waiting === 1 ? "" : "s") + " waiting" : null;
     const badge = { library: garage, logbooks: [garage, requestsBadge].filter(Boolean).join(" · ") || null, event: open ? open + " open now" : null, requests: requestsBadge };
-    return h("div", { class: "account-modes" }, modes.map((m, i) => h("button", { type: "button", class: "account-mode", onclick: () => goMode(m) }, [
-      h("span", { class: "account-mode-number" }, [String(i + 1)]),
-      h("span", { class: "account-mode-title" }, [MODES[m].title]),
-      h("span", { class: "account-mode-text" }, [MODES[m].text]),
-      badge[m] ? h("span", { class: "badge info" }, [badge[m]]) : null,
-    ])));
+    const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    let k = from || 0;
+    return h("div", { class: "account-modes" }, modes.map((m) => {
+      const M = MODES[m];
+      if (!M.href) k++;
+      const inner = [
+        M.logo ? h("img", { class: "account-mode-logo", src: M.logo, alt: "" }) : h("span", { class: "account-mode-number" }, [String(k)]),
+        h("span", { class: "account-mode-title" }, [M.title + (M.href ? " ↗" : "")]),
+        h("span", { class: "account-mode-text" }, [M.text]),
+        badge[m] ? h("span", { class: "badge info" }, [badge[m]]) : null,
+      ];
+      // The other tools: a link (a new tab), not a section here.
+      return M.href
+        ? h("a", { class: "account-mode", href: local ? M.local : M.href, target: "_blank", rel: "noopener" }, inner)
+        : h("button", { type: "button", class: "account-mode", onclick: () => goMode(m) }, inner);
+    }));
   }
   function renderHome() {
     const staff = ui.roles && ui.roles.accreditations.length > 0;
     // Scrutineers on the Digital logbooks site: everything is on PassTech Pro too.
     const link = SITE === "logbook" && staff ? ["Scrutineering, event admin and logbooks are all on PassTech Pro", "Open PassTech Pro"] : null;
+    let n = 0;
     return [
-      modeCards(availableModes()),
+      homeSections().map(([title, modes]) => {
+        const cards = modeCards(modes, n);
+        n += modes.filter((m) => !MODES[m].href).length;
+        return [title ? h("h3", { class: "account-home-section" }, [title]) : null, cards];
+      }),
       link ? h("p", { class: "account-other-site" }, [link[0] + " -- ", h("a", { href: otherSite() }, [link[1] + " →"])]) : null,
     ];
   }
   // Where we are, at the top of each section: Home > the section > what's
   // open in it (a body, its tab, the tech sheet being edited; an event, a
   // car's tech sheet; a logbook). Every crumb but the last goes back there.
-  const MODE_CRUMBS = { create: "Create a logbook", library: "Logbook library", event: "Scrutineering", events: "Event admin", annual: "Annual safety stickers", bodies: "Sanctioning bodies" };
+  const MODE_CRUMBS = { create: "Create a logbook", library: "Logbook library", event: "Scrutineering", events: "Event admin", annual: "Annual safety stickers", bodies: "Sanctioning bodies",
+    club: "Club admin", techsheets: "Tech sheets", clubannual: "Annual stickers" };
+  const BODY_MODES = ["bodies", "club", "techsheets", "clubannual"];
   function crumbTrail(m) {
     const items = [["Home", () => goMode("home")]];
     // Back to the section's own list: nothing open in it.
     const toList = {
       bodies: () => { ui.body = null; ui.templateEdit = null; ui.show = {}; render(); },
+      club: () => { ui.body = null; ui.show = {}; render(); },
+      techsheets: () => { ui.body = null; ui.templateEdit = null; ui.show = {}; render(); },
+      clubannual: () => { ui.body = null; ui.show = {}; render(); },
       event: () => leaveTechSheet(() => { ui.event = null; render(); }),
       events: () => leaveTechSheet(() => { ui.event = null; render(); }),
       library: () => goMode("library"),
@@ -4334,6 +4415,12 @@
     }[m];
     if (SITE === "scrutineering" && (m === "create" || m === "library" || m === "requests")) items.push([MODES.logbooks.title, () => goMode("logbooks")]);
     items.push([MODE_CRUMBS[m] || MODES[m].title, toList || null]);
+    if (BODY_MODES.includes(m) && m !== "bodies" && ui.body) {
+      items.push([bodyCode(ui.body), () => { ui.templateEdit = null; ui.bodyTab = "scrutineers"; ui.show = {}; render(); }]);
+      if (m === "club") items.push([ui.bodyTab === "fabricators" ? "Fabricators" : "Scrutineers", () => { ui.show = {}; render(); }]);
+      const t = m === "techsheets" && ui.templateEdit && ui.templateEdit.body === ui.body ? ui.templateEdit : null;
+      if (t) items.push([t.id ? t.def.title : "New tech sheet", null]);
+    }
     if (m === "bodies" && ui.body) {
       items.push([bodyCode(ui.body), () => { ui.templateEdit = null; ui.bodyTab = "scrutineers"; ui.show = {}; render(); }]);
       if (isOrganizer(ui.body)) {
@@ -4452,7 +4539,7 @@
         out.push(renderEventCards(ui.events.filter((e) => e.organizer), "No events yet."));
       }
     }
-    if (m === "bodies") out.push(renderBodies());
+    if (m === "bodies" || m === "club" || m === "techsheets" || m === "clubannual") out.push(renderBodies(m));
     if (m === "annual") out.push(renderAnnual());
     if (m === "account") out.push(renderAccount());
     return out;
@@ -4498,16 +4585,23 @@
     catch (e) { fail(e); }
   }
   // PayPal's buttons (its JavaScript SDK, loaded once for subscriptions and orders alike).
-  let paypalSdk = null;
-  function loadPaypal() {
+  // PayPal's script, once per kind: subscriptions need intent=subscription (and vault), one-off
+  // payments (credits) intent=capture -- PayPal refuses mixing them, so each loads in its own
+  // namespace.
+  const paypalSdks = {};
+  function loadPaypal(kind) {
     const c = ui.paypal;
-    if (!paypalSdk) paypalSdk = new Promise((ok, no) => {
+    const sub = kind === "subscription";
+    const ns = sub ? "paypalSubscriptions" : "paypalOrders";
+    if (!paypalSdks[ns]) paypalSdks[ns] = new Promise((ok, no) => {
       const sc = document.createElement("script");
-      sc.src = "https://www.paypal.com/sdk/js?client-id=" + encodeURIComponent(c.clientId) + "&currency=USD&vault=true&components=buttons";
-      sc.onload = () => ok(window.paypal); sc.onerror = () => { paypalSdk = null; no(new Error("PayPal couldn't load")); };
+      sc.src = "https://www.paypal.com/sdk/js?client-id=" + encodeURIComponent(c.clientId) + "&currency=USD&components=buttons"
+        + (sub ? "&vault=true&intent=subscription" : "&intent=capture");
+      sc.setAttribute("data-namespace", ns);
+      sc.onload = () => ok(window[ns]); sc.onerror = () => { delete paypalSdks[ns]; no(new Error("PayPal couldn't load")); };
       document.head.appendChild(sc);
     });
-    return paypalSdk;
+    return paypalSdks[ns];
   }
   async function paypalApi(body) {
     const { data } = await sb.auth.getSession();
@@ -4518,13 +4612,14 @@
   }
   // A box PayPal draws its buttons into, once it's on the page (render() replaces the panel: the
   // buttons are drawn again each time).
-  function paypalBox(id, draw) {
+  // kind: "subscription" or "order" (see loadPaypal).
+  function paypalBox(id, draw, kind) {
     const box = h("div", { class: "account-paypal", id });
     setTimeout(() => {
       const el = document.getElementById(id);
       if (!el || el.dataset.drawn) return;
       el.dataset.drawn = "1";
-      loadPaypal().then((pp) => draw(pp, "#" + id)).catch((e) => { el.textContent = e.message; });
+      loadPaypal(kind).then((pp) => draw(pp, "#" + id)).catch((e) => { el.textContent = e.message; });
     }, 0);
     return box;
   }
@@ -4536,7 +4631,7 @@
       onApprove: (data) => paypalApi({ action: "subscription", subscriptionId: data.subscriptionID })
         .then(() => { say("pass", "Subscribed to " + (body ? "Club Pro for " + bodyName(body) : PLAN_NAME[plan]) + ". Thank you!"); ui.bodyAccounts = {}; return loadAccount(); }, fail),
       onError: (e) => fail(e),
-    }).render(sel));
+    }).render(sel), "subscription");
   }
   const buyForm = { count: "1" };
   function buyCreditsButton(body) {
@@ -4553,7 +4648,7 @@
       onApprove: (data, actions) => actions.order.capture().then(() => paypalApi({ action: "credits", orderId: data.orderID }))
         .then((out) => { say("pass", "Credits added: " + out.credits + " available."); ui.bodyAccounts = {}; return loadAccount(); }, fail),
       onError: (e) => fail(e),
-    }).render(sel));
+    }).render(sel), "order");
   }
   const creditPacks = () => (ui.paypal && ui.paypal.creditPacks) || CREDIT_PACKS;
   function buyCredits(body) {

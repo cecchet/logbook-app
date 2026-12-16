@@ -7,7 +7,8 @@ const SITE = "http://localhost:5002/?site=scrutineering";
 const wait = (ms) => `await new Promise(r => setTimeout(r, ${ms}));`;
 // Clicks the visible button (or link styled as one) whose text matches; scope: a CSS selector.
 const click = (re, scope) => `{ const b = [...document.querySelectorAll(${JSON.stringify((scope ? scope + " " : "") + "button, a.btn, [role=button]")})].find(b => ${re}.test(b.textContent.trim()) && b.offsetParent); if (!b) throw new Error('no button ' + ${JSON.stringify(String(re))}); b.click(); } ${wait(700)}`;
-const mode = (re) => `${click(re, ".account-modes")} ${wait(800)} window.scrollTo(0, 0);`;
+// A home card, by its title (the cards are numbered, but the numbers depend on who's signed in).
+const mode = (title) => `{ const b = [...document.querySelectorAll('.account-modes .account-mode')].find(b => b.querySelector('.account-mode-title').textContent === ${JSON.stringify(title)}); if (!b) throw new Error('no card ' + ${JSON.stringify(title)}); b.click(); } ${wait(800)} window.scrollTo(0, 0);`;
 const unstick = `[...document.querySelectorAll('body *')].forEach(x => { if (getComputedStyle(x).position === 'sticky') x.style.setProperty('position', 'static', 'important'); });`;
 // Marks an element (found by the expression) with an id, for a clipped shot.
 const mark = (expr, id) => `{ ${unstick} document.getElementById('${id}')?.removeAttribute('id'); const e = ${expr}; if (!e) throw new Error('no element for ${id}'); e.id = '${id}'; e.scrollIntoView({ block: 'start' }); } ${wait(400)}`;
@@ -20,10 +21,10 @@ export default async function (a) {
   // ---- Signed in: home ----
   await a.go(SITE);
   await a.sleep(1500);
-  await a.shot("01-home");
+  await a.shot("01-home", PANEL, 8, 1400);
 
   // ---- Scrutineering at an event ----
-  await a.eval(mode("/^1/"));
+  await a.eval(mode("Scrutineering"));
   await a.shot("10-events", PANEL);
   await a.eval(`${click("/Pine Hills Rally/", ".account-panel")} ${wait(1200)} window.scrollTo(0, 0);`);
   await a.shot("11-event", PANEL);
@@ -64,7 +65,7 @@ export default async function (a) {
   // ---- Annual safety stickers ----
   await a.go(SITE);
   await a.sleep(1200);
-  await a.eval(mode("/^2/"));
+  await a.eval(mode("Annual safety stickers"));
   await a.eval(select("/^Discipline/", "autox"));
   await a.shot("20-annual", PANEL);
   await a.eval(`${click("/^Applications/", ".account-tabs")}`);
@@ -84,13 +85,13 @@ export default async function (a) {
   // ---- Digital logbooks: its two cards ----
   await a.go(SITE);
   await a.sleep(1200);
-  await a.eval(mode("/^3/"));
+  await a.eval(mode("Digital logbooks"));
   await a.shot("25-logbooks", PANEL);
 
   // ---- Event admin ----
   await a.go(SITE);
   await a.sleep(1200);
-  await a.eval(mode("/^5/"));
+  await a.eval(mode("Event admin"));
   await a.eval(`${click("/^Create new event$/", ".account-panel")}`);
   await a.eval(`${select("/^Discipline/", "rally")}`);
   await a.shot("30-admin-events", PANEL);
@@ -121,12 +122,10 @@ export default async function (a) {
   await a.eval(mark(card("/^Tech sheets$/"), "shot-sheets"));
   await a.shot("34-admin-sheets", "#shot-sheets");
 
-  // ---- Sanctioning bodies, scrutineers and tech sheets ----
+  // ---- The Club section: Club admin (a technical director of one club: it opens on it) ----
   await a.go(SITE);
   await a.sleep(1200);
-  await a.eval(mode("/^6/"));
-  await a.shot("40-bodies", PANEL);
-  await a.eval(`${click("/^Demo Rally Club/", ".account-panel")} window.scrollTo(0, 0);`);
+  await a.eval(mode("Club admin"));
   await a.shot("41-body", PANEL);
   await a.eval(`${click("/^Add a scrutineer$/", ".account-panel")}`);
   await a.eval(`const f = ${card("/^Add a scrutineer for/")}; const set = (re, v) => { const fl = [...f.querySelectorAll('.field')].find(x => re.test(x.querySelector('label').textContent)); const i = fl.querySelector('input,select'); i.value = v; i.dispatchEvent(new Event(i.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
@@ -138,7 +137,8 @@ export default async function (a) {
     [...document.querySelector('.account-person-details').querySelectorAll('button')].find(b => /Permissions/.test(b.textContent)).click(); ${wait(500)}`);
   await a.eval(mark(`document.querySelector('.account-panel .account-table')`, "shot-perms"));
   await a.shot("43-body-permissions", "#shot-perms");
-  await a.eval(`${click("/^Cancel$/", "#shot-perms")} ${click("/^Tech sheets/", ".account-tabs")} window.scrollTo(0, 0);`);
+  await a.eval(`${click("/^Cancel$/", "#shot-perms")} [...document.querySelectorAll('.account-crumb')].find(x => x.textContent === 'Home').click(); ${wait(800)}`);
+  await a.eval(mode("Tech sheets"));
   await a.shot("44-body-sheets", PANEL);
   await a.eval(`const e = [...document.querySelectorAll('.account-entry')].find(r => /Rally Tech Sheet/.test(r.textContent)); [...e.querySelectorAll('button')].find(b => b.textContent === 'Edit').click(); ${wait(1500)} window.scrollTo(0, 0);`);
   await a.shot("45-sheet-editor", PANEL, 8, 1300);
@@ -153,7 +153,7 @@ export default async function (a) {
   await a.sleep(1500);
   await a.shot("02-signin");
   await a.eval(`${click("/^Create an account$/", PANEL)}`);
-  await a.shot("03-signup", PANEL, 8, 900);
+  await a.shot("03-signup", PANEL, 8, 1500);
 
   // ---- My account (an administrator's, to show the paid-plans list) ----
   await a.go("http://localhost:5002/?site=scrutineering&demo=admin");

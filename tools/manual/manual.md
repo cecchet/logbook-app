@@ -14,26 +14,32 @@ Sign in with your Frog Racing account: your email and password. It's the same ac
 
 ![The sign-in screen.](02-signin.png)
 
-**Create an account** if you don't have one: your first and last name, your email, a password (at least 8 characters) and the plan you want (see My account). We email you a link to confirm your address; open it, then sign in with your password. A paid plan you pick here starts once it's paid; until then your account is on Free.
+**Create an account** (or **Create one**, and the *Create one* links in PassTech and the Rollcage tool) opens the plans side by side -- Free, Pro user ($9.99 a year), Fabricator Pro ($29.99 a year) and Club Pro ($99.99 a year, for clubs) -- with what each includes. **Choose** one, then enter your first and last name, your email and a password (at least 8 characters). We email you a link to confirm your address; open it, then sign in with your password. Your account starts on Free: a paid plan starts once it's paid (see My account), and Club Pro once Frog Racing has set your club up with you.
 
 ![Creating an account.](03-signup.png)
 
-**Forgot your password?** emails you a link: open it on the same device and choose a new password. An account made before passwords existed has none yet: use **Forgot your password?** once to set one. **Email me a sign-in code** still works for an existing account, if you'd rather not type your password: open the link in that email or type its code.
+**Forgot your password?** emails you a link: open it on the same device and choose a new password. An account made before passwords existed has none yet: use **Forgot your password?** once to set one.
 
-Anyone can sign in to prepare or open a car's digital logbook. Everything else is for people with a scrutineer accreditation: ask your sanctioning body's technical director to add you (see Sanctioning bodies, scrutineers and tech sheets).
+Anyone can sign in to prepare or open a car's digital logbook. Everything else is for people with a scrutineer accreditation: ask your sanctioning body's technical director to add you (see The Club section).
 
 ### The home screen
 
-Once signed in, the home screen shows one card per mode you can use, numbered like PassTech's options:
+Once signed in, the home screen shows a card for each thing you can do, in sections:
 
-| Mode | Who sees it | What it's for |
-|---|---|---|
-| Scrutineering | every accredited scrutineer | the events you're on the staff of: each car's tech sheet, its sign-off and stickers |
-| Annual safety stickers | scrutineers allowed to issue them | season stickers for helmets, HANS, seats, fire extinguishers and suppression systems, outside an event |
-| Digital logbooks | everyone | creating a car's logbook, and the logbook library |
-| Event admin | technical directors | creating events, their staff, tech sheets and competitors |
-| Sanctioning bodies, scrutineers and tech sheets | technical directors, and scrutineers allowed to manage scrutineers | the body's disciplines, scrutineers, licenses, permissions and tech sheets |
-| My account | everyone | your plan, logbook credits, name and password (see My account) |
+| Section | Card | Who sees it | What it's for |
+|---|---|---|---|
+| (top) | PassTech ↗ | everyone | opens PassTech, the competitors' gear checker, in a new tab |
+| | Rollcage assessment tool ↗ | everyone | opens the Rollcage assessment tool in a new tab |
+| | My account | everyone | your plan, logbook credits, name and password (see My account) |
+| | Fabricators and scrutineers | everyone | the directory: find a roll cage fabricator or a scrutineer near you |
+| Scrutineers | Scrutineering | every accredited scrutineer | the events you're on the staff of: each car's tech sheet, its sign-off and stickers |
+| | Annual safety stickers | scrutineers allowed to issue them | season stickers for helmets, HANS, seats, fire extinguishers and suppression systems, outside an event |
+| | Digital logbooks | every scrutineer (and, at the top, everyone else) | creating a car's logbook, and the logbook library |
+| Club | Event admin | technical directors | creating events, their staff, tech sheets and competitors |
+| | Club admin | technical directors, and scrutineers allowed to manage scrutineers | the club's disciplines, scrutineers, licenses and permissions, and the fabricators it endorses |
+| | Tech sheets | technical directors, and scrutineers allowed to edit tech sheets | the club's tech sheets |
+| | Annual stickers | technical directors | which annual stickers the club issues, per discipline |
+| System admin | Sanctioning bodies | Frog Racing's System admins | every sanctioning body, and the System admins |
 
 The bar at the top shows who you're signed in as and your accreditations (for example "Demo Rally Club technical director"). If your license has expired, a warning says so: ask your technical director to renew it. At the top of each mode, a navigation trail shows where you are -- for example **Home › Sanctioning bodies › DRC › Tech sheets › Demo Rally Club Rally Tech Sheet** -- and each part of it but the last takes you back to that page (**Home** brings you back here). **User manual** in the header opens this manual.
 
@@ -43,9 +49,9 @@ The bar at the top shows who you're signed in as and your accreditations (for ex
 
 **My account** (on the home screen) is the same on PassTech Pro and the Digital logbooks site:
 
-- **Your plan**: Free (it never ends), Pro user ($19 a year) or Fabricator Pro ($29 a year, everything in Pro user and more), with the date a paid plan renews or ends. A plan that's cancelled or not renewed runs until its end date, then your account is back on Free by itself. **Subscribe** pays for a plan with PayPal; change your card or cancel in your PayPal account. Until subscribing online opens, Frog Racing sets your plan up: email info@frogracing.us.
+- **Your plan**: Free (it never ends), Pro user ($9.99 a year) or Fabricator Pro ($29.99 a year, everything in Pro user and more), with the date a paid plan renews or ends. A plan that's cancelled or not renewed runs until its end date, then your account is back on Free by itself. **Subscribe** pays for a plan with PayPal; change your card or cancel in your PayPal account. Until subscribing online opens, Frog Racing sets your plan up: email info@frogracing.us.
 - **Logbook credits**: one credit pays for a digital logbook endorsement. The page shows your balance and its history: each purchase, credit given to you, and the logbook each credit paid for. **Buy** gets one credit for $15, or a bundle of 10 for $100, with PayPal (until that opens, Frog Racing adds them for you). Endorsements aren't charged yet: credits are kept for when they are.
-- **Your organization**, for technical directors: your sanctioning body's plan and its own logbook credits, used for the endorsements its scrutineers make. **Club Pro** ($99 a year) gives the body club support -- its rulebook in PassTech, kept current, and the stronger tag reader for its scrutineers -- and unlimited annual stickers; the technical director subscribes to it here.
+- **Your organization**, for technical directors: your sanctioning body's plan and its own logbook credits, used for the endorsements its scrutineers make. **Club Pro** ($99.99 a year) gives the club its rulebook in PassTech, kept current, unlimited scrutineers, online tech sheets, unlimited annual stickers and digital logbooks -- and every Pro feature (cloud sync, the advanced AI vision models) to its technical directors and scrutineers; the technical director subscribes to it here.
 - **You**: your name, and **Change password**.
 
 ![My account.](04-account.png)
@@ -286,15 +292,19 @@ Then **Import** the competitors.
 
 ![Checking a MotorsportReg entry list before importing it.](32-admin-msr.png)
 
-## Sanctioning bodies, scrutineers and tech sheets
+## The Club section
 
-This mode is for technical directors, and for scrutineers allowed to manage scrutineers. It lists the bodies you manage; click one to open it, on its **Scrutineers** tab (technical directors also get **Tech sheets** and **Annual stickers** tabs).
+The Club section is for a club's (a sanctioning body's) technical directors, and for the scrutineers they allow to manage scrutineers or edit tech sheets. Each card works on one club: someone with several picks it first; with one, the card opens on it.
 
-![The bodies you manage.](40-bodies.png)
+- **Club admin**: the club's disciplines and scrutineers (the **Scrutineers** tab), and the fabricators it endorses (**Fabricators**).
+- **Tech sheets**: the club's tech sheets (see The club's tech sheets).
+- **Annual stickers**: which annual stickers the club issues (see Annual stickers).
+
+Creating, renaming and disabling sanctioning bodies is Frog Racing's: see System admin.
 
 ### Annual stickers
 
-Technical directors also get an **Annual stickers** tab: which gear competitors can apply for an annual sticker for from PassTech (per discipline, for a body that has them), and the tech sheet used for annual car inspections. Frog Racing can also mark a body's gear stickers as having no season (see Stickers without a season).
+The **Annual stickers** card (technical directors): which gear competitors can apply for an annual sticker for from PassTech (per discipline, for a body that has them), and the tech sheet used for annual car inspections. Frog Racing can also mark a body's gear stickers as having no season (see Stickers without a season).
 
 ### Disciplines
 
@@ -325,11 +335,12 @@ A technical director holds every permission. A scrutineer gets the standard five
 | Annual stickers | Issue annual gear stickers | issue season stickers for helmets, HANS, seats, fire extinguishers and suppression systems | yes |
 | | Issue annual car stickers | do annual car inspections and issue their stickers | no |
 | | Void stickers | void a sticker | yes |
+| Tech sheets | Add and edit tech sheets | add and edit the club's tech sheets (the Tech sheets card) | no |
 | Tech inspection | Sign off tech sheets | finish a car's sheet as Passed or Failed | yes |
 | | Add logbook entries | record events in a logbook | yes |
 | | Issue logbooks | issue a car's digital logbook | yes |
 
-Annual car stickers take their own training, so they're never a standard permission: tick them for the scrutineers who do annual car inspections. Either annual sticker permission gives access to Annual safety stickers.
+Adding and editing tech sheets isn't a standard permission either: tick it for the scrutineers who look after the club's sheets. Annual car stickers take their own training, so they're never a standard permission: tick them for the scrutineers who do annual car inspections. Either annual sticker permission gives access to Annual safety stickers.
 
 The permissions are set per discipline: a scrutineer accredited for several disciplines has a set for each. The table's **Permissions** column shows "standard (5)" or how many they hold. You can only grant the permissions you hold yourself, in that discipline; the others can't be ticked. **Standard scrutineer** puts a scrutineer back on the standard five.
 
@@ -337,7 +348,7 @@ The permissions are set per discipline: a scrutineer accredited for several disc
 
 ### The body's tech sheets
 
-The **Tech sheets** tab lists the body's own sheets, each with its version, number of lines and last update, and whether it's **Public** (also listed in PassTech as the body's generic tech sheet, for competitors to pre-fill without an event) or **Private** (only used by the events it's attached to). Without a sheet of its own, the body's events use the automatic tech sheet built from its ruleset in PassTech, if it has one.
+The **Tech sheets** card lists the club's own sheets, each with its version, number of lines and last update, and whether it's **Public** (also listed in PassTech as the body's generic tech sheet, for competitors to pre-fill without an event) or **Private** (only used by the events it's attached to). Without a sheet of its own, the body's events use the automatic tech sheet built from its ruleset in PassTech, if it has one.
 
 ![A body's tech sheets.](44-body-sheets.png)
 
@@ -358,6 +369,10 @@ The editor holds everything the sheet asks:
 
 ![Editing a tech sheet.](45-sheet-editor.png)
 
+## System admin
+
+Frog Racing's System admins get a **System admin** section with **Sanctioning bodies**: every body, with **Add a sanctioning body**, **Add a System admin**, and on each body **Edit body** (its name and how it numbers logbooks) and **Disable body**, along with all of its tabs (scrutineers, tech sheets, annual stickers, fabricators). System admins have every Pro feature (Club Pro) and see every section.
+
 ## Getting help
 
 Questions, problems or ideas: email info@frogracing.us. If something doesn't look right, say which page you were on and what you did -- a screenshot helps.
@@ -366,7 +381,7 @@ Questions, problems or ideas: email info@frogracing.us. If something doesn't loo
 
 **I don't have a password.** Accounts made before passwords existed don't have one: press **Forgot your password?** on the sign-in screen and choose one from the link it emails you.
 
-**I don't get the email (confirmation, password reset or sign-in code).** Check your spam folder, and that you typed the address your technical director registered. For a sign-in code, you can type the code from the email instead of opening its link.
+**I don't get the email (confirmation or password reset).** Check your spam folder, and that you typed the address your technical director registered.
 
 **I can't press Finish: Passed.** Either scrutineering for the event hasn't opened yet (save the sheet and finish it then), the event is over, the sheet is already signed, or your accreditation doesn't have the Sign off tech sheets permission.
 

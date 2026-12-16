@@ -388,3 +388,20 @@ a.account-crumb:hover { text-decoration: underline; }
 .account-price { padding: 8px 0; font-weight: 600; }
 .account-panel input[type="password"] { min-width: 220px; }
 @media (max-width: 640px) { .account-panel input[type="password"] { min-width: 0; width: 100%; } }
+
+/* Sign-up: the plans side by side. */
+.account-plan-table-wrap { overflow-x: auto; margin: 8px 0 12px; }
+.account-plan-table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 0.88rem; }
+.account-plan-table th, .account-plan-table td { border-bottom: 1px solid var(--border); padding: 7px 8px; text-align: center; vertical-align: middle; }
+.account-plan-table th:first-child, .account-plan-table td:first-child { text-align: left; color: var(--muted); }
+.account-plan-table th { font-size: 0.95rem; }
+.account-plan-table th:not(:first-child) { width: 16%; }
+.account-plan-table .picked { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.account-plan-table th.picked { box-shadow: inset 0 3px 0 var(--accent); }
+.account-plan-price td { font-weight: 600; }
+
+/* Home: the sections (PassTech Pro) and the other tools' cards, with their logos. */
+.account-home-section { margin: 22px 0 8px; font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+a.account-mode { text-decoration: none; }
+.account-mode-logo { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; }
+.account-plan-table tr.account-plan-group td { text-align: left; font-weight: 700; color: var(--ink); background: var(--bg); padding-top: 12px; }

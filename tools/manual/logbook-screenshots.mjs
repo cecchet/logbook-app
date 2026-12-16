@@ -90,7 +90,7 @@ export default async function (a) {
   await a.sleep(1500);
   await a.shot("L02-signin");
   await a.eval(`${click("/^Create an account$/", PANEL)}`);
-  await a.shot("L03-signup", PANEL, 8, 900);
+  await a.shot("L03-signup", PANEL, 8, 1500);
 
   // ---- My account (an administrator's, to show the paid-plans list) ----
   await a.go(SITE + "&demo=admin");
