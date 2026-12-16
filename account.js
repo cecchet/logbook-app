@@ -317,6 +317,19 @@
     if (error) { render(); return fail(error); }
     f.sent = "reset"; ui.message = null; render();
   }
+  // The code from a sign-up confirmation (type "signup") or a password reset ("recovery") email:
+  // signs in; after a reset, the new-password form shows.
+  async function verifyEmailCode(type) {
+    const f = ui.signIn, token = (f.code || "").replace(/\s+/g, "");
+    if (!/^\d{6,10}$/.test(token)) return say("fail", "Type the code from the email (digits only).");
+    f.busy = true; render();
+    const { error } = await sb.auth.verifyOtp({ email: f.email.trim(), token, type });
+    f.busy = false;
+    if (error) { render(); return say("fail", /expired|invalid/i.test(error.message) ? "That code is wrong or has expired: check the latest email, or start again." : error.message); }
+    f.code = ""; f.sent = false; f.tab = "signin";
+    if (type === "recovery") ui.recovery = true;
+    ui.message = null; render();
+  }
   async function setNewPassword(pw, again) {
     if (pw.length < 8) return say("fail", "Choose a password of at least 8 characters.");
     if (pw !== again) return say("fail", "The two passwords differ.");
@@ -340,13 +353,19 @@
     const f = ui.signIn;
     const tab = (t) => () => { f.tab = t; f.sent = false; ui.message = null; render(); };
     const emailField = (enter) => field("Email", input({ value: f.email, inputmode: "email", autocomplete: "email", placeholder: "you@example.com", onkeydown: (e) => { if (e.key === "Enter") enter(); } }, (v) => { f.email = v; }));
+    // The email holds a link and/or a code (depending on Supabase's email template): either works.
+    const codeEntry = (type, label) => [
+      h("div", { class: "field-row" }, [field("Code from the email", input({ value: f.code, inputmode: "numeric", autocomplete: "one-time-code", placeholder: "12345678",
+        onkeydown: (e) => { if (e.key === "Enter") verifyEmailCode(type); } }, (v) => { f.code = v; }))]),
+      actions(h("button", { type: "button", class: "btn", disabled: f.busy, onclick: () => verifyEmailCode(type) }, [f.busy ? "Checking…" : label]), btn("Back to sign in", tab("signin"), "secondary")),
+    ];
     if (f.sent === "confirm") {
-      return [h("p", {}, ["Almost done: we emailed a link to ", h("strong", {}, [f.email]), ". Open it to confirm your address, then sign in with your password."]),
-        actions(btn("Sign in", tab("signin"), "secondary"))];
+      return [h("p", {}, ["Almost done: we emailed ", h("strong", {}, [f.email]), " to confirm the address. Type the code it contains (or open its link on this device):"]),
+        codeEntry("signup", "Confirm my account")];
     }
     if (f.sent === "reset") {
-      return [h("p", {}, ["We emailed a link to ", h("strong", {}, [f.email]), ". Open it on this device to choose your password."]),
-        actions(btn("Back to sign in", tab("signin"), "secondary"))];
+      return [h("p", {}, ["We emailed ", h("strong", {}, [f.email]), ". Type the code it contains (or open its link on this device), then choose your password:"]),
+        codeEntry("recovery", "Continue")];
     }
     const tabs = h("div", { class: "account-tabs" }, [["signin", "Sign in"], ["signup", "Create an account"]].map(([t, label]) =>
       h("button", { type: "button", class: "account-tab" + (f.tab === t || (t === "signin" && f.tab !== "signup") ? " on" : ""), onclick: tab(t) }, [label])));
