@@ -503,7 +503,7 @@
         setTimeout(() => cb(none ? "INITIAL_SESSION" : "SIGNED_IN", none ? null : { user: { id: "demo-user", email: ME } }), 50);
         return { data: { subscription: { unsubscribe() {} } } };
       },
-      signOut: async () => ({ error: null }), signInWithOtp: async () => ({ error: null }), verifyOtp: async () => ({ error: null }),
+      signOut: async () => ({ error: null }), signInWithOtp: async () => ({ error: null }), verifyOtp: async () => ({ error: null }), resend: async () => ({ error: null }),
       signInWithPassword: async () => ({ error: null }), signUp: async () => ({ data: { session: null }, error: null }),
       resetPasswordForEmail: async () => ({ error: null }), updateUser: async () => ({ error: null }),
       getSession: async () => ({ data: { session: { user: { id: "demo-user", email: ME } } }, error: null }),

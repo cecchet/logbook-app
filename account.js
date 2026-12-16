@@ -287,11 +287,14 @@
     const { error } = await sb.auth.signInWithPassword({ email, password: f.password });
     f.busy = false;
     if (error) {
+      // Not confirmed yet: the screen offers to send the confirmation email again.
+      f.unconfirmed = /not confirmed/i.test(error.message);
       render();
       return say("fail", /invalid login/i.test(error.message)
         ? "Wrong email or password. No password yet (an account made with sign-in links)? Use \u201cForgot your password?\u201d to set one."
-        : /not confirmed/i.test(error.message) ? "Confirm your email address first: open the link we emailed you when you created the account." : error.message);
+        : f.unconfirmed ? "Confirm your email address first, with the code (or link) we emailed you when you created the account." : error.message);
     }
+    f.unconfirmed = false;
     f.password = "";
   }
   async function signUp() {
@@ -316,6 +319,20 @@
     f.busy = false;
     if (error) { render(); return fail(error); }
     f.sent = "reset"; ui.message = null; render();
+  }
+  // Sends the confirmation (or password) email again -- lost, or from a wrong template -- and shows
+  // where to type its code.
+  async function resendEmail(kind) {
+    const f = ui.signIn, email = f.email.trim();
+    if (!email.includes("@")) return say("fail", "Enter your email address.");
+    f.busy = true; render();
+    const { error } = kind === "reset"
+      ? await sb.auth.resetPasswordForEmail(email, { redirectTo: authRedirect() })
+      : await sb.auth.resend({ type: "signup", email, options: { emailRedirectTo: authRedirect() } });
+    f.busy = false;
+    if (error) { render(); return say("fail", /rate|seconds/i.test(error.message) ? "Please wait a minute before asking for another email." : error.message); }
+    f.sent = kind === "reset" ? "reset" : "confirm"; f.unconfirmed = false;
+    say("pass", "Sent again to " + email + ": check your inbox (and spam folder).");
   }
   // The code from a sign-up confirmation (type "signup") or a password reset ("recovery") email:
   // signs in; after a reset, the new-password form shows.
@@ -358,6 +375,7 @@
       h("div", { class: "field-row" }, [field("Code from the email", input({ value: f.code, inputmode: "numeric", autocomplete: "one-time-code", placeholder: "12345678",
         onkeydown: (e) => { if (e.key === "Enter") verifyEmailCode(type); } }, (v) => { f.code = v; }))]),
       actions(h("button", { type: "button", class: "btn", disabled: f.busy, onclick: () => verifyEmailCode(type) }, [f.busy ? "Checking…" : label]), btn("Back to sign in", tab("signin"), "secondary")),
+      desc("No email? Check your spam folder, or ", h("button", { type: "button", class: "btn-link", disabled: f.busy, onclick: () => resendEmail(type === "recovery" ? "reset" : "confirm") }, ["send it again"]), "."),
     ];
     if (f.sent === "confirm") {
       return [h("p", {}, ["Almost done: we emailed ", h("strong", {}, [f.email]), " to confirm the address. Type the code it contains (or open its link on this device):"]),
@@ -405,6 +423,8 @@
         h("button", { type: "button", class: "btn", disabled: f.busy, onclick: passwordSignIn }, [f.busy ? "Signing in…" : "Sign in"]),
         h("button", { type: "button", class: "btn-link", onclick: tab("reset") }, ["Forgot your password?"]),
       ),
+      f.unconfirmed ? actions(h("button", { type: "button", class: "btn small", disabled: f.busy, onclick: () => resendEmail("confirm") }, ["Send the confirmation email again"]),
+        h("button", { type: "button", class: "btn small secondary", onclick: () => { f.sent = "confirm"; ui.message = null; render(); } }, ["I have the code"])) : null,
       desc("No account yet? ", h("button", { type: "button", class: "btn-link", onclick: tab("signup") }, ["Create one"]), " -- Free, or a Pro plan."),
     ];
   }
